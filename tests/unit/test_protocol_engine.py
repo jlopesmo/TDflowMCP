@@ -152,7 +152,7 @@ class ProtocolTests(unittest.TestCase):
 
 class RegistryTests(unittest.TestCase):
     def test_registered_tools_with_classification(self):
-        self.assertEqual(len(ALL), 40)
+        self.assertEqual(len(ALL), 45)
         reg = core_registry()
         for t in reg.all():
             d = t.describe()
@@ -212,6 +212,9 @@ class FakeAdapter(Adapter):
     def resolve(self, tool, args):
         if tool.resolver == "undo":
             return Resolution([])
+        if tool.resolver == "read_group":
+            targets = [Target("read", entry["path"]) for entry in args["reads"]]
+            return Resolution(targets, {"read_identity": tuple(range(len(targets)))})
         if str(args.get("path", "")).endswith("/missing"):
             raise ToolFailure("NOT_FOUND", "no such operator")
         acts = {"set_params": ["update"], "create": ["create"], "delete": ["delete"], "dat_text": ["update"]}.get(
@@ -279,6 +282,8 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(r["structuredContent"]["code"], "AUDIT_UNAVAILABLE")
         r = self.eng.call(self.tid, "tdflow_get_operator", {"path": "/project1/fx/a"})
         self.assertEqual(r["structuredContent"]["code"], "AUDIT_UNAVAILABLE")
+        r = self.eng.call(self.tid, "tdflow_read_group", {"reads": [{"path": "/project1/fx/a"}]})
+        self.assertEqual(r["structuredContent"]["code"], "AUDIT_UNAVAILABLE")
         self.assertEqual(self.ad.executed, [])
         self.store = Store(self.store.datadir).open()
 
@@ -292,6 +297,87 @@ class EngineTests(unittest.TestCase):
         r = self.eng.call(self.tid, "tdflow_get_operator", {"path": "/project1/fx/a"})
         self.assertEqual(r["structuredContent"]["code"], "DENIED")
         self.assertEqual(self.ad.executed, [])
+
+    def test_read_group_reuses_one_durable_audit_pair_for_all_targets(self):
+        paths = ["/project1/fx/a", "/project1/fx/b"]
+        args = {"reads": [{"path": paths[0]}, {"path": paths[1], "names": ["opacity"]}]}
+        reply = self.eng.call(self.tid, "tdflow_read_group", args)
+        self.assertFalse(reply["isError"])
+        self.assertEqual(self.ad.executed, [("tdflow_read_group", "")])
+        self.assertEqual(self.kinds(), ["intent", "outcome"])
+        for event in self.store.events(limit=2):
+            self.assertEqual(json.loads(event["targets"]), [["read", path] for path in paths])
+        self.assertTrue(self.store.verify()["ok"])
+
+    def test_read_group_denies_all_before_resolving_any_target(self):
+        self.ad.path_facts = lambda path: ("instance" if path.endswith("/protected") else "", "")
+        with patch.object(self.ad, "resolve", wraps=self.ad.resolve) as resolve:
+            for path, rule in (("/project1/outside", "G0"), ("/project1/fx/protected", "H3"),
+                               ("/project1/fx//bad", "H0")):
+                reads = {"reads": [{"path": "/project1/fx/a"}, {"path": path}]}
+                reply = self.eng.call(self.tid, "tdflow_read_group", reads)["structuredContent"]
+                self.assertEqual((reply["code"], reply["rule_id"]), ("DENIED", rule))
+                self.assertNotIn("results", reply)
+                event = self.store.events(limit=1)[0]
+                self.assertEqual(json.loads(event["targets"]), [["read", entry["path"]] for entry in reads["reads"]])
+            resolve.assert_not_called()
+        self.assertEqual(self.ad.executed, [])
+        self.assertEqual(self.kinds(), ["deny", "deny", "deny"])
+
+    def test_read_group_closed_schema_and_direct_call_only(self):
+        entry = {"path": "/project1/fx/a"}
+        for reads in ([], [entry] * 13, [dict(entry, names=[])], [dict(entry, names=["*"])],
+                      [dict(entry, names=["Opacity"] * 9)], [dict(entry, values={"opacity": 1})]):
+            reply = self.eng.call(self.tid, "tdflow_read_group", {"reads": reads})
+            self.assertEqual(reply["structuredContent"]["code"], "INVALID_ARGS")
+        reply = self.eng.call(self.tid, "tdflow_read_group", {"reads": [entry]}, in_script=True)
+        self.assertEqual(reply["structuredContent"]["rule_id"], "S5")
+        self.assertEqual(self.ad.executed, [])
+
+    def test_read_group_rechecks_replaced_target_and_revocation_before_delivery(self):
+        entry = {"path": "/project1/fx/a"}
+        args = {"reads": [entry]}
+        ids = iter(((1,), (2,)))
+        with patch.object(self.ad, "resolve", side_effect=lambda *_: Resolution(
+                [Target("read", entry["path"])], {"read_identity": next(ids)})):
+            reply = self.eng.call(self.tid, "tdflow_read_group", args)
+        self.assertEqual(reply["structuredContent"]["code"], "PRECONDITION_CHANGED")
+        self.assertEqual(self.ad.executed, [])
+
+        append = self.store.append
+
+        def revoke_at_outcome(kind, **values):
+            if kind == "outcome":
+                self.idn.revoke(self.tid)
+            return append(kind, **values)
+
+        with patch.object(self.store, "append", side_effect=revoke_at_outcome), patch.object(
+                self.ad, "execute", return_value={"results": [{"path": entry["path"]}]}):
+            reply = self.eng.call(self.tid, "tdflow_read_group", args)["structuredContent"]
+        self.assertEqual((reply["code"], reply["rule_id"]), ("DENIED", "A0"))
+        self.assertNotIn("results", reply)
+        self.assertEqual(self.kinds()[-3:], ["intent", "outcome", "deny"])
+
+    def test_read_group_withholds_results_when_policy_or_suspension_changes_after_outcome(self):
+        append = self.store.append
+        path = "/project1/fx/a"
+        transitions = ((lambda: self.susp.__setitem__(0, True), "SUSPENDED", "K1"),
+                       (lambda: self.idn.add_grant(self.agent.id, path, ["read"], effect="deny"),
+                        "PRECONDITION_CHANGED", "R0"))
+        for change, code, rule in transitions:
+            with self.subTest(code=code):
+                def change_at_outcome(kind, **values):
+                    if kind == "outcome":
+                        change()
+                    return append(kind, **values)
+
+                with patch.object(self.store, "append", side_effect=change_at_outcome), patch.object(
+                        self.ad, "execute", return_value={"results": [{"path": path}]}):
+                    reply = self.eng.call(self.tid, "tdflow_read_group", {"reads": [{"path": path}]})
+                self.assertEqual((reply["structuredContent"]["code"], reply["structuredContent"]["rule_id"]), (code, rule))
+                self.assertNotIn("results", reply["structuredContent"])
+                self.assertEqual(self.kinds()[-3:], ["intent", "outcome", "deny"])
+                self.susp[0] = False
 
     def test_invalid_args_not_found_and_unknown_or_inactive_tool(self):
         r = self.eng.call(self.tid, "tdflow_set_parameters", {"values": {"x": 1}})

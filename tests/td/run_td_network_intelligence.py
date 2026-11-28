@@ -58,8 +58,8 @@ def token_for(name, scope):
 
 
 @contextmanager
-def measure(token):
-    """Forward one disposable read-only token to the fixed loopback MCP address."""
+def measure(token, methods=METHODS):
+    """Forward one disposable token and only the listed tools to the fixed loopback MCP address."""
     calls = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -81,7 +81,7 @@ def measure(token):
                 raw = self.rfile.read(size)
                 request = json.loads(raw)
                 name = (request.get("params") or {}).get("name") if request.get("method") == "tools/call" else None
-                if name is not None and name not in METHODS:
+                if name is not None and name not in methods:
                     raise ValueError()
             except (ValueError, AttributeError):
                 self.send_error(400)
@@ -142,9 +142,17 @@ def live(work, data, candidate, label, explicit_bounds=False):
             prompt += " Inspect the relevant component pages if their operators are split across the root page."
         if explicit_bounds:
             prompt += " Keep compact depth between 1 and 4 and limit between 1 and 80. Follow next_offset to paginate."
+    answer, report = query_client(work, label, token, prompt, METHODS)
+    score = {key: answer.get(key) == value for key, value in expected.items()}
+    report.update(correct=sum(score.values()), total=len(score), answers=score, audit_actor=agent)
+    return report
+
+
+def query_client(work, label, token, prompt, methods):
+    """Run an isolated real client with only the specified tools and measure the MCP traffic."""
     started = time.perf_counter()
     result, usage, api_ms = "", None, None
-    with measure(token) as (url, calls):
+    with measure(token, methods) as (url, calls):
         if label == "claude":
             config = work / "claude-mcp.json"
             config.write_text(json.dumps({"mcpServers": {"tdflow": {
@@ -154,7 +162,7 @@ def live(work, data, candidate, label, explicit_bounds=False):
                 raise RuntimeError("Installed Claude Code client unavailable")
             rc, stdout, _ = onboard.run_claude(
                 exe, ["-p", prompt, "--mcp-config", str(config), "--strict-mcp-config", "--allowedTools",
-                      *("mcp__tdflow__" + name for name in METHODS), *onboard.ISOLATION,
+                      *("mcp__tdflow__" + name for name in methods), *onboard.ISOLATION,
                       "--output-format", "stream-json", "--verbose"], str(work),
                 dict(os.environ, TDFLOW_TOKEN=token), 235)
             events = [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
@@ -166,7 +174,7 @@ def live(work, data, candidate, label, explicit_bounds=False):
             if not exe:
                 raise RuntimeError("Installed Codex CLI unavailable")
             settings = ('mcp_servers={tdflow={url="' + url + '",bearer_token_env_var="TDFLOW_TOKEN",'
-                        "enabled_tools=" + json.dumps(list(METHODS)) + "}}")
+                        "enabled_tools=" + json.dumps(list(methods)) + "}}")
             disabled = ("shell_tool", "unified_exec", "apps", "plugins", "browser_use", "computer_use")
             flags = [flag for name in disabled for flag in ("--disable", name)]
             proc = subprocess.run(
@@ -184,17 +192,16 @@ def live(work, data, candidate, label, explicit_bounds=False):
         answer = json.loads(result[result.index("{"):result.rindex("}") + 1])
     except (ValueError, TypeError):
         answer = {}
-    score = {key: answer.get(key) == value for key, value in expected.items()}
     cursor, covered = started, 0
     for low, high in sorted(record.pop("span") for record in calls):
         covered += max(0, high - max(cursor, low))
         cursor = max(cursor, high)
-    report = {"client_ok": bool(success and calls), "correct": sum(score.values()), "total": len(score),
-              "answers": score, "calls": len(calls), "response_bytes": sum(record["bytes"] for record in calls),
+    report = {"client_ok": bool(success and calls), "calls": len(calls),
+              "response_bytes": sum(record["bytes"] for record in calls),
               "rpc_ms": round(sum(record["ms"] for record in calls), 2), "elapsed_s": round(finished - started, 2),
               "rpc_wall_ms": round(covered * 1000, 2), "outside_tool_rpc_ms": round((finished - started - covered) * 1000, 2),
-              "api_ms": api_ms, "usage": usage, "tools": calls, "audit_actor": agent}
-    return report
+              "api_ms": api_ms, "usage": usage, "tools": calls}
+    return (answer if isinstance(answer, dict) else {}), report
 
 
 def seed(data):

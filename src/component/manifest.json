@@ -29,6 +29,12 @@
     "tdflowmcp.controller": {
       "path": "src/tdflowmcp/controller.py"
     },
+    "tdflowmcp.grouped_mutation": {
+      "path": "src/tdflowmcp/grouped_mutation.py"
+    },
+    "tdflowmcp.topology": {
+      "path": "src/tdflowmcp/topology.py"
+    },
     "tdflowmcp.engine": {
       "path": "src/tdflowmcp/engine.py"
     },
@@ -111,6 +117,9 @@
     },
     "tdflowmcp_td.tdops": {
       "path": "src/td_adapter/tdops.py"
+    },
+    "tdflowmcp_td.topology": {
+      "path": "src/td_adapter/topology.py"
     },
     "tdflowmcp_td.custompars": {
       "path": "src/td_adapter/custompars.py"
@@ -786,6 +795,11 @@
     "tdflow_get_errors",
     "tdflow_get_operator",
     "tdflow_get_parameters",
+    "tdflow_read_group",
+    "tdflow_set_parameter_group",
+    "tdflow_undo_group",
+    "tdflow_build_topology",
+    "tdflow_undo_topology",
     "tdflow_handoff_create",
     "tdflow_handoff_resume",
     "tdflow_lease_scope",

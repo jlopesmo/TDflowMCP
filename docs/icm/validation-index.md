@@ -675,3 +675,178 @@ The candidate adds unit and packaged native prompt checks for compact depth, pag
 - Full tagged packaged acceptance passed. In-TouchDesigner and harness counts were component **35/35 + 187/187**, Setup **59/59 + 71/71**, MCP **103/103 + 295/295**, gate and audit recovery **50/50 + 105/105**, memory **54/54 + 182/182**, onboarding **7/7 + 47/47**, Claude Code **90/90 + 83/83**, and Codex **55/55 + 68/68**. Also passed offline drafting with real clients **106/106**, network diagrams **43/43**, diagnostics **58/58** and native UI **16/16**.
 - GitHub-hosted Windows and Ubuntu independently downloaded all five public files anonymously, matched each size and SHA-256 to the local package, and verified byte equality, the checksum anchor and the tagged source commit. Public metadata preserved the nine prior releases, nine annotated tags and 47 earlier assets. [Public release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.8.0) · [Verification run](https://github.com/jlopesmo/TDflowMCP/actions/runs/46164116574) · [Windows](https://github.com/jlopesmo/TDflowMCP/actions/runs/46164116574/job/141037745359) · [Ubuntu](https://github.com/jlopesmo/TDflowMCP/actions/runs/46164116574/job/141037745563)
 - On 2026-11-28 the owner authorized merging the separate README and release-receipt PR after the hosted verification and that PR's Windows and Ubuntu checks pass.
+
+## v1.9 Agent Efficiency development
+
+The matched baseline uses the published v1.8.0 `.tox` with SHA-256 `33d57421c37eab9e1451b25604c057b6f7f5a33f29ccfaf92571618deeba8ff1`. The final `1.9.0.dev1` binary has SHA-256 `4887c221be81cf64dc90eba6a290b43f7962ed62aea8883586059ce983b188ef` and source digest `140e1e95a1c238ee1135eabeea01075070eb14e25136bc043f57686763dd3ec8`. The build matched its embedded hashes on Windows with TouchDesigner 2025.32440. Disposable scripted fixtures use existing creation, edit, approval and undo tools. Real clients receive only scoped read tools.
+
+`python -I -B tests/td/run_td_agent_efficiency.py` passed **43/43** on v1.8.0 and **59/59** on dev1, including sequential real clients. The group omitted unavailable parameter names and withheld every row on denial, a missing target or an oversized 40,000-character parameter. The size-limit audit outcome accounted for the completed prefix without recording parameter content. Engine unit tests verified ordered refusal targets and post-outcome withholding after token, suspension or policy changes.
+
+The v1.8.0 MCP suite rerun from an exact Git archive passed **103/103 native + 295/295 harness**. The archive's initial replay needed its ignored `build/` directory for a browser screenshot. The tagged suite also verified the existing 20 scalar edits. Its legacy benchmark measured 1734.60 ms and 6,473 request-plus-structured-response bytes for 20 individual calls, and 1466.70 ms and 1,978 bytes for the approved script execution with 20 facade calls. That script timing excludes approval and its request. The read comparison below measures the full Code Mode workflow and raw HTTP response bodies.
+
+### Matched scripted comparison
+
+Each cell gives agent MCP calls, HTTP response bytes, server audit duration in ms, MCP wall time in ms, and full scripted elapsed time in ms, in that order. Results are medians of three repeats per mode and size. Server audit duration includes the durable intent wait and ends before the outcome write. Code Mode uses only the outer outcome duration to avoid double-counting. Its two MCP calls request and redeem approval. Full scripted elapsed time includes the owner decision in the harness. Code Mode returns selected facts, grouped reads return ordered identity or named-parameter rows, and individual reads return their usual detailed bodies.
+
+| Reads | v1.8.0 individual | dev1 individual | dev1 Code Mode | dev1 grouped |
+|---:|---|---|---|---|
+| 4 | 4 / 3,920 / 262 / 599.36 / 599.73 | 4 / 3,921 / 162 / 332.81 / 333.11 | 2 / 3,053 / 366 / 484.57 / 567.39 | 1 / 838 / 39 / 83.00 / 83.07 |
+| 8 | 8 / 7,429 / 506 / 1,149.43 / 1,150.15 | 8 / 7,429 / 317 / 665.03 / 665.62 | 2 / 3,801 / 680 / 800.19 / 882.66 | 1 / 2,237 / 39 / 82.40 / 82.49 |
+| 12 | 12 / 10,693 / 791 / 1,765.17 / 1,766.25 | 12 / 10,693 / 481 / 998.80 / 999.71 | 2 / 4,539 / 938 / 1,066.14 / 1,149.81 | 1 / 3,144 / 40 / 83.28 / 83.37 |
+
+The v1.8.0 Code Mode wall times were 849.73, 1,197.10, 1,685.76 ms at the same sizes. Code Mode recorded 5, 9 and 13 audit outcomes. Individual reads recorded one per call. Each grouped request recorded one outcome with every ordered target. The bounded group is the prototype choice for known targets because it saves repeated dispatch and audit round trips while retaining the ordinary authorization and durability path. [Proposed ADR-0022](../decisions/0022-agent-efficiency.md)
+
+| Existing workflow | Calls v1.8.0 → dev1 | HTTP response bytes | Server audit ms | MCP wall ms | Scripted elapsed ms |
+|---|---:|---:|---:|---:|---:|
+| Build and verify a Base COMP with a wired TOP chain | 10 → 8 | 8,488 → 6,320 | 632 → 319 | 1,482.99 → 665.21 | 1,483.73 → 665.77 |
+| Edit one constant and verify it | 2 → 2 | 1,358 → 1,358 | 133 → 83 | 333.24 → 200.45 | 333.39 → 200.59 |
+| Undo the exact audit sequence and verify restoration | 2 → 2 | 1,139 → 1,139 | 149 → 95 | 333.30 → 181.82 | 333.46 → 181.95 |
+
+The construction improvement is in the three verification reads. Both versions used existing individual write and undo calls. These workflow timings are single scripted samples.
+
+### Live read-only clients
+
+| Client | Correct facts | Calls v1.8.0 → dev1 | HTTP response bytes | Server audit ms | MCP HTTP request intervals, ms | Client elapsed seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| Claude Code | 8/8 → 8/8 | 8 → 1 | 8,301 → 2,351 | 526 → 38 | 1,092.70 → 79.65 | 17.94 → 13.93 |
+| Codex | 8/8 → 8/8 | 8 → 1 | 7,421 → 2,236 | 941 → 48 | 578.72 → 87.32 | 14.59 → 9.45 |
+
+MCP wall time counts overlapping HTTP intervals once. Claude Code reported API time of 14.16 → 10.59 seconds. Codex telemetry does not isolate provider time. The reported elapsed time for each client and version is one sequential session. Earlier concurrent sessions verified the same facts and showed timing variation, including one slower Claude Code end-to-end sample.
+
+The shared authorization and audit path received independent read-only Claude Code and Codex review, with final input SHA-256 `a9ca241b9bd9ab283e4f2f0a514130556b282e529f893b19dadabda89759056d`. The review confirmed the exact-name serializer parity, denied-target precheck, ordered audit for refusal and success, and data withholding at the engine handoff. The earlier audit findings were addressed by retaining the requested targets on planning refusal and the completed prefix on handler failures. Review carries the cooperative native deadline and the remaining engine-to-transport timing window as development limitations. Neither reviewer identified a scope leak in the supplied code. [Proposed ADR-0022](../decisions/0022-agent-efficiency.md)
+
+Standalone Windows Python and TouchDesigner bundled Python each ran **631 tests** and returned `OK`, with four and three skips. Setup and dashboard JavaScript syntax checks and **179/179** browser checks passed. The packaged development `.tox` passed component **35/35 native + 187/187 harness**, Setup **59/59 + 71/71**, MCP **103/103 + 298/298**, audit and restart **49/49 + 105/105**, memory **54/54 + 182/182**, onboarding **7/7 + 47/47**, native Claude Code **90/90 + 83/83**, and Codex **55/55 + 68/68**. It also passed the offline draft **106/106**, network diagram **43/43**, diagnostics **58/58**, and native visual **16/16** suites. Live onboarding reported installed and expected Skill 1.17. The local artifact was built before committing with the same verified source digest.
+
+GitHub CI #192 passed documentation, secret scan and unit tests on Windows and Ubuntu for implementation commit `2c3f648c9d9d55ddd2eb2a1f6a08ba3f73054789`. The committed source plan and local binary matched the measured package digests. Local document and secret checks reported 112 Markdown files with zero problems and 295 tracked files with zero findings. [Dev CI #192](https://github.com/jlopesmo/TDflowMCP/actions/runs/46170165959)
+
+## v1.9.0.dev2 reviewed scalar groups
+
+The initial Windows TouchDesigner 2025.32440 benchmark and process-crash evidence used development binary SHA-256 `b7230994529ef8fbcdba6ba8836ad754df8b0af064cc0dfad59269565e6edd69` and embedded source digest `93ae9741d33346c032b0e0ffc32fa093e4bee19d75b2c895c1acdaa2a04d5e25`. The reviewed development component with the stronger environment gate has SHA-256 `346f59bdd606cf34d27921e039afa413cbe096cc50fcc24ce175adff57c013a5` and source digest `8a1dbef83046a9c7402f6c633c8ce48babc03c5087467d3c9f25b8629dbd4450`. The builder found zero embedded hash mismatches. Six native probes confirmed stock eligibility, local-system callback evidence and refusal of an external or component-internal observer. [Evaluation setup](../architecture/tool-surface.md#reviewed-scalar-groups)
+
+Standalone and bundled Windows Python both passed **651** tests, with four and three skips respectively. The 20 grouped-mutation tests cover stale approval, full-plan preflight, a known partial write, a resumable known partial recovery, unknown outcomes, unverified inverse and rollback, audit failure, deadline and suspension, and revocation before dispatch and after the durable outcome. Setup and dashboard JavaScript syntax and **179/179** browser checks passed.
+
+The native run verified real named undo blocks, non-binary fractions, owner previews, refusal of unmarked and wired targets, refusal of a graph with an ambient callback or a dynamic dependent, scoped observer and lease denials, stale approval, interleaved edits and grouped recovery of the known completed prefix. The crash fixture terminated its own disposable process after a native change was verified and before its child outcome was durable. The reopened project verified the audit chain, found one matching parent intent and one child intent, and refused both grouped execution and recovery without replay. Separate real Claude Code and Codex runs each completed one request for exact approval, the approved group, a readback, grouped restoration and a final readback. Both reported the exact two changed and two restored values. [ADR-0022](../decisions/0022-agent-efficiency.md)
+
+The reviewed component passed **139/139** checks in `run_td_grouped_mutation.py --candidate --live-clients --crash`. It rejected an observer in the project, beside the project, under `/local` and inside the installed component. It also rejected a change to the stock local callback text. All checks used separate, disposable processes on Windows with TouchDesigner 2025.32440.
+
+| Real client | Review request elapsed | Four-call apply, verify, undo and verify | Response bytes for those four calls | MCP wall time | Outer server audit time |
+|---|---:|---:|---:|---:|---:|
+| Claude Code | 12.28 s | 18.58 s | 3,142 | 541.51 ms | 314 ms |
+| Codex | 6.79 s | 13.95 s | 2,682 | 540.29 ms | 313 ms |
+
+Claude Code reported 15.107 seconds of provider API time for the four-call session. Codex telemetry did not isolate provider time. These are single-client samples with exact readbacks of both edited values and both restored values. The fixture's owner approval was between the two client sessions.
+
+Independent Claude Code and Codex reviewed the development patch and the undo outcome classification with input SHA-256 `0e7388820713fa1f759876acbb07926d93e4e6c29663da33fc344c55a803b083`. The security review found no actionable high or medium issue within the disposable-process trust boundary. Code review retained two availability limitations. Post-dispatch rejection without positive rollback evidence remains uncertain, even when a rejected operation may have made no change. A known pre-dispatch cancellation remains separately recorded. Unresolved group records intentionally quarantine that ledger for subsequent group requests. The owner inspects the evidence and uses a fresh disposable fixture for further grouping. An owner reconciliation workflow remains a separate decision for any broader rollout.
+
+### Matched scalar measurements
+
+The fixture replays identical sets of 4, 8 or 12 fields on 1, 2 or 3 unwired Constant TOPs. For each size and mode it verifies every value and restoration over three trials. The table shows medians for write calls, response bytes, outer server audit duration, MCP wall time and scripted elapsed time, in that order. Times are in milliseconds. Elapsed time includes the synthetic owner decision when required. The baseline binary is the published v1.8.0 asset, SHA-256 `33d57421c37eab9e1451b25604c057b6f7f5a33f29ccfaf92571618deeba8ff1`, with **44/44** baseline checks.
+
+| Scalars | v1.8.0 individual | dev2 individual | dev2 approved Code Mode | dev2 reviewed group |
+|---:|---|---|---|---|
+| 4 | 4 / 2,044 / 155 / 346.73 / 348.61 | 4 / 2,048 / 123 / 316.74 / 317.04 | 2 / 2,995 / 335 / 447.86 / 533.28 | 2 / 1,886 / 182 / 364.41 / 465.78 |
+| 8 | 8 / 4,096 / 324 / 715.74 / 716.63 | 8 / 4,128 / 231 / 419.16 / 419.85 | 2 / 3,673 / 417 / 515.96 / 632.57 | 2 / 1,940 / 285 / 390.63 / 509.12 |
+| 12 | 12 / 6,144 / 504 / 1,049.24 / 1,050.76 | 12 / 6,192 / 387 / 798.73 / 799.63 | 2 / 4,401 / 848 / 949.01 / 1,033.32 | 2 / 1,984 / 599 / 749.79 / 866.37 |
+
+Existing `tdflow_set_parameters` also accepts multiple fields on an operator. In the 12-field, three-operator case, that path took **3 calls**, **2,511 bytes**, **248.90 ms** of MCP wall time and **249.13 ms** total for writes. Code Mode using one call per operator inside the script took **2 outer calls**, **2,842 bytes**, **399.19 ms** of MCP wall time and **516.80 ms** total. The reviewed group took **2 outer calls**, **1,984 bytes**, **749.79 ms** of MCP wall time and **866.37 ms** total. The per-operator alternative had the lowest elapsed time and only three write audit outcomes. The reviewed group had 13 outcomes, including the parent and all 12 scalar effects. Both reviewed modes used one owner decision. The ordinary constant setter used zero.
+
+Grouped recovery used one call for all three sizes. In the 12-field case it took **573 bytes** and **1,832.67 ms** of MCP wall time. Individual inverses took **12 calls**, **4,008 bytes** and **1,514.29 ms**. Inverses for the per-operator alternative took **3 calls**, **1,002 bytes** and **482.76 ms**. The group provides a single reviewed request and a coordinated inverse with exact per-scalar evidence. For fields on a few operators where the current permission contract suffices, existing per-operator calls were faster in the fixture.
+
+### Packaged compatibility
+
+The verified local development artifact is `build/v1.9.0-dev2/TDflowMCP.tox`. All final suites used its exact SHA-256 on Windows with TouchDesigner 2025.32440. The serial run replaced an exploratory run in which probes overlapped the isolation checks and the component was superseded by a newer build.
+
+| Suite | Native checks | Harness checks |
+|---|---:|---:|
+| MCP and single-operation compatibility | 103/103 | 298/298 |
+| Component creation, configuration and wiring | 35/35 | 187/187 |
+| Audit durability and restart | 49/49 | 105/105 |
+| Setup Assistant | 59/59 | 71/71 |
+| Project memory | 54/54 | 182/182 |
+
+Offline Script drafting passed **106/106** checks, including real clients, and the scalar evaluation passed **139/139**. The component suite exercised individual topology operations for the later grouped-topology assessment. Its findings are recorded in the milestone. [Topology eligibility assessment](../milestones/v1.9-agent-efficiency.md#topology-eligibility-assessment)
+
+### Implementation CI
+
+GitHub CI #194 passed on Windows and Ubuntu for `f74af04efef4d702fc47d445abd7e8b3f9a51eea`. Both jobs ran the source, ICM and secret checks on that exact commit. The committed component plan matched the tested binary's source digest. [Dev CI #194](https://github.com/jlopesmo/TDflowMCP/actions/runs/46183922945)
+
+### v1.9.0.dev2 completion
+
+- Recovery found a clean checkout at `ba34b6b0846349f1849bcf2bcc4093eab149e969`, matching live `origin/dev`. The existing `build/v1.9.0-dev2/TDflowMCP.tox` matched the SHA-256 above, and recomputing the source plan matched the embedded source digest. Windows and Ubuntu passed documentation, secret scan and unit tests for the recovered evidence commit. [Dev CI #195](https://github.com/jlopesmo/TDflowMCP/actions/runs/46184810547)
+- The remaining packaged suites ran serially on that exact binary in disposable Windows TouchDesigner 2025.32440 projects. Onboarding passed **7/7 native + 47/47 harness** and reported installed and expected Skill 1.18. Claude Code passed **90/90 + 83/83** and Codex passed **55/55 + 68/68**. The network diagram, diagnostics and native visual suites passed **43/43**, **58/58** and **16/16** respectively. The native visual run produced window screenshots. These checks supplement the exact-binary compatibility and browser results above.
+- The resumed development read run used real Claude Code and Codex. Both returned **8/8** exact facts in a single `tdflow_read_group` call. Claude Code received 2,351 response bytes in 81.44 ms of MCP wall time. Codex received 2,236 bytes in 70.67 ms. These are one-off client samples.
+- The matched `run_td_agent_efficiency.py` repeat passed **56/56** checks on v1.8.0 and **72/72** on dev2. The separate dev2 run with both live clients passed **74/74**. The fixture verified both wire inverses and all four creation inverses, checked the visible graph after each inverse and matched the six audit links in reverse order. It also verified a stale wire inverse was refused with the graph intact. The comparison covers one chain with empty inputs and uses ordinary inverse grants.
+- Across three scripted samples for 12 reads, v1.8.0 individual calls used a median **12 calls, 10,693 bytes and 1,015.99 ms** of MCP wall time. Dev2 grouped reads used **one call, 3,144 bytes and 148.05 ms**. Dev2 individual calls took **1,832.32 ms** in that process. The sequential runs had different absolute timings. The call and payload comparison, and the within-candidate comparison, are the direct evidence. The Code Mode read benchmark projects one fact per child and includes an owner approval. The reported audit duration fields aggregate server work, including main-thread dispatch.
+- The scalar repeat passed **62/62** on v1.8.0 and **139/139** on dev2, with both real clients and the unmatched-outcome restart check on dev2. For 12 scalar writes, median dev2 write elapsed time was **251.79 ms** across three existing per-operator calls, **549.99 ms** for approved Code Mode with one facade call per operator, **882.21 ms** for the reviewed group, and **917.27 ms** across individual scalar calls. The two-call reviewed group included one owner decision, produced 1,984 response bytes and left 13 durable outcomes. The per-operator path had the lowest elapsed time at all three sizes. The measured Code Mode gain came from using one existing call per operator inside the approved script.
+- Independent read-only Claude Code and Codex review of the topology harness and boundary trace confirmed the remaining native deadline and response-delivery limitations. The investigation records the uncovered delivery stages and a proposed later handler-side recheck. The package still has the same runtime and source digest. [Milestone](../milestones/v1.9-agent-efficiency.md)
+- Fresh Windows unit runs passed **651** tests on both standalone and bundled Python, with four and three skips respectively. Dashboard and Setup JavaScript syntax checks passed, and the recovered browser receipt records **179/179**.
+
+### v1.9.0.dev3 reviewed topology
+
+The local evaluation artifact is `build/v1.9.0-dev3/TDflowMCP.tox`, SHA-256 `68731ec96a9953767fe75d81a472227dd6e3cd3b857b9d381bce745674d143a9`. Its embedded source digest `699a2fe7b920da1aaa39119a823f4bc01bbadd8ef1631f264203e4b847fa6bbc` matches the recomputed source plan. The disposable Windows TouchDesigner 2025.32440 builder reported zero embedded hash mismatches.
+
+`run_td_topology.py --live-clients --crash` passed **119/119**. The two real clients requested the exact review in one call, then applied, inspected, undid and reinspected in four calls. Both reported three nodes and two wires after the build and zero nodes after recovery. The same package verified Over TOP input 1, stock CHOP and SOP chains, Table DAT and Base COMP creation and recovery, and a 12-operation plan. It refused a larger plan, a parent edit and missing inverse grants. A known partial write was recovered. The restart reopened the same disposable audit store, verified its chain, and refused both write and recovery while the unmatched child intent remained. An earlier trial's restart used a different project directory and timed out before valid restart evidence. The corrected fixture passed.
+
+The same seven operations were replayed and checked three times per mode. Table cells show median requests, response bytes, elapsed milliseconds and owner decisions, in that order. Elapsed time includes the scripted owner interaction where applicable.
+
+| Mode | Apply | Recover |
+|---|---|---|
+| Individual MCP | 7 / 3,159 / 566.86 / 0 | 7 / 2,281 / 748.84 / 0 |
+| Approved Code Mode | 2 / 3,480 / 849.79 / 1 | 7 / 2,281 / 799.55 / 0 |
+| Reviewed topology | 2 / 1,933 / 717.79 / 1 | 1 / 537 / 796.51 / 0 |
+
+Every trial verified the indexed graph and restored the empty fixture. The topology group reduced recovery requests and response size. Individual calls completed construction and recovery fastest in this fixture. Code Mode retains individual inverses and is useful when the task requires script control flow. [Milestone](../milestones/v1.9-agent-efficiency.md#dev3-topology-pilot)
+
+The complete final unit suites each ran **664 tests** with four skips in standalone Windows Python and three in TouchDesigner-bundled Python. The new fault checks covered stale plans, partial write and recovery, lost audit outcomes, a failed pre-dispatch check, unverified inverses and handler-side withholding. Dashboard and Setup syntax checks passed. The browser suite passed **179/179**.
+
+Independent read-only Claude Code and Codex reviewed final input SHA-256 `91732bb60109c078c40d1dc6ef6aec437b7bb13e4c2ff03bde307b5c5e548eb3`. Earlier review prompted exact parent and factory flag checks. Native evidence confirmed the factory states of the eligible recipes. The compatibility rerun confirmed the unknown-tool RPC contract after the handler change. The remaining review observations concern owner recovery after a withheld response, the deliberate quarantine after an uncertain native result, and in-flight and cooperative deadline limits. [Security model](../architecture/security-model.md#13-disposable-topology-pilot)
+
+The exact final package also passed serial Windows TouchDesigner 2025.32440 capability and regression checks. Native and harness totals are recorded separately for these suites.
+
+| Suite | Native | Harness |
+|---|---:|---:|
+| MCP and single-operation compatibility | 103/103 | 298/298 |
+| Component creation, configuration and wiring | 35/35 | 187/187 |
+| Setup Assistant | 59/59 | 71/71 |
+| Audit durability and restart | 49/49 | 105/105 |
+| Project memory | 54/54 | 182/182 |
+| Onboarding with Skill 1.19 | 7/7 | 47/47 |
+| Native Claude Code | 90/90 | 83/83 |
+| Native Codex | 55/55 | 68/68 |
+
+Offline drafts with real clients passed **106/106**, network diagrams **43/43**, diagnostics **58/58**, and native visual acceptance **16/16** with window screenshots. Scalar groups with crash recovery passed **137/137**. Grouped reads and the existing workflow comparison with both live clients passed **74/74**. All 15 packaged suites used the final binary in serial disposable projects.
+
+### v1.9.0 release candidate
+
+`79c81e3` is the feature freeze. Release checks repeat the ordinary and opted-in disposable workflows on an independently built candidate from clean source. Compatibility evidence will identify the tested TouchDesigner build and the exact binary digest. [Release preparation](../milestones/v1.9-agent-efficiency.md#release-preparation)
+
+GitHub CI #197 passed documentation, secret scan and unit tests on Windows and Ubuntu for the exact frozen dev3 commit `79c81e3216a58ff4c2a3018ad46a0c09f5e53c8f` after it was pushed to `origin/dev`. [Dev CI #197](https://github.com/jlopesmo/TDflowMCP/actions/runs/46200721030)
+
+An independent workspace reviewer compared candidate `e062b548aaf688ff7fb6f80b4f31b6f6a1d28a76` to `79c81e3`. The reviewer found the version and generated prompt were the only product changes and confirmed that authorization, approval, audit, eligibility, recovery and transport sources were identical. The reviewer independently checked the clean candidate manifest, both `.tox` aliases, the four checksum entries and all five ZIP entries. The packaged guide now names the ambient-graph and panel-target checks that can cause `GROUP_ENVIRONMENT`. The guide correction changes documentation only.
+
+Candidate source `e062b548aaf688ff7fb6f80b4f31b6f6a1d28a76` also passed Windows and Ubuntu documentation, secret scan and unit tests. [Candidate CI #198](https://github.com/jlopesmo/TDflowMCP/actions/runs/46201153230)
+
+The clean candidate build on Windows TouchDesigner **2025.32440** reported zero embedded hash mismatches. Its source digest is `bd389120cd607c36fa5e6ac621887fddcaa89af85c85c4d5b02b181935ff86e3` and its `.tox` SHA-256 is `6f31ce9d3147caf4cfe71724325205291980500d2d10e6dda137ef67d9bac311`. The revised archive, `dist/TDflowMCP-1.9.0-candidate-e062b548aa-guide-73f9625391.zip`, combines those same native bytes with the guide pinned to clean commit `73f9625391923122fa81cade7718bec6f0b3f095`. The independent follow-up verified identical `src/`, `tests/` and `tools/` trees, exact guide bytes, both binary aliases, checksums and ZIP integrity. `SHA256SUMS` SHA-256 is `0efad17491fb53941278a9b85aa98f05edc306ec19ac9d90b218360a1cb52916`. ZIP SHA-256 is `f5ee1946b2486c0d7a6376d056b76337d3e9fe47a6da6cd6e900b5967c836651`. The manifest identifies an untagged candidate with `release: false`.
+
+Local unit suites each ran **664 tests**, with four skips in standalone Windows Python and three in TouchDesigner-bundled Python. Setup and dashboard JavaScript syntax checks and the disposable browser suite passed **179/179**. The targeted first-message prompt checks passed **13/13**. Testing on a newer TouchDesigner build and tagged release verification are **not executed**. [Draft PR #32](https://github.com/jlopesmo/TDflowMCP/pull/32)
+
+Packaged Windows TouchDesigner 2025.32440 acceptance used the candidate `.tox` digest above. Native and external harness counts are separate.
+
+| Suite | Native | Harness |
+|---|---:|---:|
+| MCP and single operations | 103/103 | 298/298 |
+| Component authoring and connectors | 35/35 | 187/187 |
+| Setup Assistant | 59/59 | 71/71 |
+| Audit durability and restart | 49/49 | 105/105 |
+| Project memory | 54/54 | 182/182 |
+| Onboarding with Skill 1.19 | 7/7 | 47/47 |
+| Native Claude Code and Copy Agent Prompt | 90/90 | 83/83 |
+| Native Codex | 55/55 | 68/68 |
+
+The native copied-prompt assertion verified the grouped-read and disposable-write wording. Its live Claude Code session connected using that prompt and verified the first-message behavior. `run_td_topology.py --live-clients --crash` passed **119/119** on the final candidate, including both clients, the at-limit plan, reverse recovery, and unmatched-outcome restart quarantine.
+
+Offline draft acceptance with real clients passed **106/106**, network diagrams **43/43**, diagnostics **58/58**, and native visual checks **16/16** with window screenshots.
+
+Scalar groups with crash recovery passed **137/137**. The grouped-read and existing workflow comparison with real Claude Code and Codex passed **74/74**. The 15 packaged suites passed in serial disposable projects on the single candidate digest. The original and revised archives contain the same tested native bytes.
+
+Windows and Ubuntu passed source CI for the verified release-preparation head `3d7f8223613a57cab6526f504c23edadc2f3d05c`. [PR CI #201](https://github.com/jlopesmo/TDflowMCP/actions/runs/46202744745)

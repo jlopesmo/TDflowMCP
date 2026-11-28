@@ -14,5 +14,7 @@
 | TDflowMCP v1.7 | Disposable transfer and recovery research. Production Script activation deferred | [Advanced Script Access](v1.7-script-access.md) |
 | TDflowMCP v1.7.0 | Offline-only workspace, released and public downloads verified | [Offline Script drafts](v1.7-offline-script-drafts.md) |
 | TDflowMCP v1.8 | v1.8.0 published and public downloads verified | [Network intelligence](v1.8-network-intelligence.md) |
+| TDflowMCP v1.9 | Owner-approved release from frozen dev3 scope | [Agent Efficiency](v1.9-agent-efficiency.md) |
+| TDflowMCP v1.10 | First increment approved to begin after verified v1.9.0 publication | [Creative Workflows](v1.10-creative-workflows.md) |
 
 Detailed milestone files for Phase 2 onward will be written once Phase 1B passes, so the plans reflect spike and enforcement evidence.

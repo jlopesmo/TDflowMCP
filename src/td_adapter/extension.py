@@ -20,6 +20,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import secrets
 import socket
 import sys
@@ -114,7 +115,20 @@ class TDflowMCPExt:
         self._store_started = 0.0
         self._store_noted = False
         self.registry = tools.core_registry()
-        self.active_tools = tuple(self.manifest.get("active_tools", ()))
+        # The process owner names exact targets before opening a disposable project.
+        group_paths = os.environ.get("TDFLOW_GROUP_EVALUATION", "").split(",")
+        self._group_paths = tuple(group_paths) if (self.td_build == "2025.32440" and sys.platform == "win32"
+                                                  and 1 <= len(group_paths) <= 12
+                                                  and all(re.fullmatch(r"/project1(?:/[A-Za-z0-9_]+)+", path)
+                                                          for path in group_paths)) else ()
+        self.active_tools = tuple(name for name in self.manifest.get("active_tools", ())
+                                  if self._group_paths or name not in ("tdflow_set_parameter_group", "tdflow_undo_group"))
+        topology_root = os.environ.get("TDFLOW_TOPOLOGY_EVALUATION", "")
+        self._topology_root = topology_root if (self.td_build == "2025.32440" and sys.platform == "win32"
+                                                and re.fullmatch(r"/project1/[A-Za-z0-9_]{1,31}", topology_root)) else ""
+        if not self._topology_root:
+            self.active_tools = tuple(name for name in self.active_tools
+                                      if name not in ("tdflow_build_topology", "tdflow_undo_topology"))
         self.mcp_on = False
         self._mcp_wanted = False
         self._enabling = False
@@ -433,7 +447,8 @@ class TDflowMCPExt:
             self.engine = None
             return
         pol.approvals = True                     # Phase 2B: the dashboard is the approval surface
-        self.tdops = self._m.tdops.TDAdapter(self.ownerComp, lambda: pol.root, lambda: None)
+        self.tdops = self._m.tdops.TDAdapter(self.ownerComp, lambda: pol.root, lambda: None,
+                                            self._group_paths, self.manifest, self._topology_root, self.registry)
         self.engine = self._m.engine.Engine(self.store, self.identity, pol, self.registry, self.tdops,
                                             self.active_tools, lambda: self.suspended,
                                             on_audit_failure=self._flag_audit_failure)
@@ -1454,13 +1469,19 @@ class TDflowMCPExt:
             return self._m.error(503, "MCP_DISABLED")
         tid = str(ctx.principal or "")[len("agent:"):]
         proto, main = self._m.protocol, self._main_step(ctx, eng)
+        check_delivery = None
 
         class Host(proto.ToolHost):
             def list_tools(self_inner):
                 return eng.list_tools(tid)
 
             def call_tool(self_inner, name, arguments, client_info, meta=None):
-                return eng.call(tid, name, arguments, client_info, request_id=str(ctx.rid), main=main, meta=meta)
+                nonlocal check_delivery
+                check = eng.delivery_check(tid, name, arguments)
+                result = eng.call(tid, name, arguments, client_info, request_id=str(ctx.rid), main=main, meta=meta)
+                if result is not None and not result.get("isError"):
+                    check_delivery = check
+                return result
 
             def hello(self_inner, client_info):
                 eng.hello(tid, client_info)
@@ -1471,7 +1492,13 @@ class TDflowMCPExt:
         finally:
             with self._inflight_lock:
                 self._inflight -= 1
-        return self._m.Response(status, body or b"", "application/json", tuple(headers.items()))
+        def authorize_send():
+            if not self.mcp_on or self.engine is not eng:
+                return 503, "MCP_RESPONSE_CHANGED"
+            return check_delivery()
+
+        return self._m.Response(status, body or b"", "application/json", tuple(headers.items()),
+                                authorize_send if check_delivery is not None else None)
 
     # -- pairing (main thread) --
     def _dispatch_pair(self, job):

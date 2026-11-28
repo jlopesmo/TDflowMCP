@@ -294,6 +294,34 @@ class GateIntegrationTests(unittest.TestCase):
 
 
 class QueueAndThreadTests(unittest.TestCase):
+    def test_guarded_reply_checks_on_handler_before_sending(self):
+        calls = []
+
+        def route(ctx):
+            def check():
+                calls.append(threading.get_ident())
+                if ctx.body == b"{}":
+                    return 403, "MCP_RESPONSE_CHANGED"
+                if ctx.body == b"[]":
+                    raise RuntimeError("unavailable authorization")
+                return None
+
+            return Response(200, b'{"record":"guarded"}', authorize_send=check)
+
+        h = Harness(route_handlers={"mcp": route})
+        self.addCleanup(h.close)
+        for body, expected, reason in ((b"{}", 403, "MCP_RESPONSE_CHANGED"), (b"[]", 503, "MCP_RESPONSE_UNAVAILABLE"),
+                                       (b"null", 200, None)):
+            with self.subTest(expected=expected):
+                status, headers, output = req(h.port, "POST", "/mcp", mcp_headers(h.port), body)
+                self.assertEqual(status, expected)
+                self.assertEqual(int(headers["content-length"][0]), len(output))
+                self.assertEqual(code(output), reason)
+                self.assertEqual(b"guarded" in output, expected == 200)
+        self.assertEqual(len(calls), 3)
+        self.assertNotIn(threading.get_ident(), calls)
+        self.assertEqual(h.t.stats()["responses_withheld"], 2)
+
     def test_pump_refuses_other_threads(self):
         h = Harness()
         try:

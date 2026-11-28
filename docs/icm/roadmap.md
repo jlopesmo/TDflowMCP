@@ -122,6 +122,18 @@ The dev2 evaluation extends the runtime-checked guide and compares both real cli
 
 The owner accepted the residual risk for local evaluation, approved the Windows and TouchDesigner 2025.32440 waiver for v1.8.0 only and authorized promotion. The clean annotated-tag build passed full package acceptance and both hosted platforms verified the public downloads. [Tagged release evidence](validation-index.md#v180-tagged-release) [Release preparation](../milestones/v1.8-network-intelligence.md#release-preparation)
 
+## v1.9 Agent Efficiency
+
+The owner authorized benchmarking, scoped grouped reads and gated scalar mutation evaluation on `dev`. Compare individual calls, approved Code Mode and structured groups. Validate exact consolidated approval, per-step progress and grouped recovery in disposable projects before deciding whether to expand eligibility. [Development milestone](../milestones/v1.9-agent-efficiency.md) · [ADR-0022](../decisions/0022-agent-efficiency.md)
+
+The dev2 evaluation covers reviewed scalar groups and single-operation topology recovery. The owner approved the dev3 bounded grouped topology pilot for disposable evaluation from `c544ba9`. Start with the TOP chain and expand only to stock recipes verified on the supported build. Grouped executable effects need a separate owner decision. A broader rollout also needs a decision on the cooperative native deadline, in-flight response delivery and owner reconciliation of an unresolved group journal. [Dev2 evidence](validation-index.md#v190dev2-completion) · [Topology pilot](../milestones/v1.9-agent-efficiency.md#dev3-topology-pilot)
+
+The v1.9.0 release candidate freezes dev3 at `79c81e3`. On 2026-11-28 the owner accepted ADR-0022 for the frozen scope, approved the v1.9.0-only Windows TouchDesigner 2025.32440 waiver and authorized promotion and the release gates. [Release preparation](../milestones/v1.9-agent-efficiency.md#release-preparation)
+
+## v1.10 Creative Workflows
+
+The owner approved the first increment on 2026-11-28, to begin after hosted v1.9.0 download verification. Develop two reusable stock recipes with versioning, exact preview, construction, verification, recovery and benchmark evidence. Organization, procedural patterns, interfaces and GLSL remain separate proposed increments. [Milestone and acceptance criteria](../milestones/v1.10-creative-workflows.md)
+
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
 The owner ran the hands-on check on `1.0.1rc1` and reported it passed ([Issue #3](https://github.com/jlopesmo/TDflowMCP/issues/3#issuecomment-7175371704)): OpenAI Codex selected, Connect Agent approved, the Codex chat in VS Code returned `tdflow_whoami`, TouchDesigner showed `Agent Connected — Ready` and `Codex 0.171.0`. Decided:

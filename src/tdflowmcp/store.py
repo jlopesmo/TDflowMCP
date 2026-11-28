@@ -693,7 +693,8 @@ class Store:
                             "digest; it was cancelled"}
                 if decision == "approved" and review_sha and shown_review_sha != review_sha:
                     c.execute("COMMIT")
-                    return {"ok": False, "code": "APPROVAL_CHANGED", "message": "Review the callback source before approving."}
+                    what = "ordered scalar preview" if a["tool"] == "tdflow_set_parameter_group" else "callback source"
+                    return {"ok": False, "code": "APPROVAL_CHANGED", "message": f"Review the {what} before approving."}
             if a is None or a["state"] != "pending":
                 c.execute("COMMIT")
                 return {"ok": False, "code": "APPROVAL_NOT_PENDING", "state": a["state"] if a else None,

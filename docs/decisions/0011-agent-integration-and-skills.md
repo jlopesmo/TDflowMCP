@@ -56,3 +56,11 @@ Skill 1.14 adds guidance for compact context, scoped search and passive dependen
 Skill 1.15 adds exact-path inspection for already known operators in dev2. [Dev2 milestone](../milestones/v1.8-network-intelligence.md#dev2-evaluation)
 
 Skill 1.16 and the shared Copy Agent Prompt document compact depth and page bounds, pagination and exact paths for known descendants. Empty results are insufficient to establish that a path is absent. [v1.8 release preparation](../milestones/v1.8-network-intelligence.md#release-preparation)
+
+Skill 1.17 describes how to request grouped identity and named-parameter reads in the v1.9 prototype. [Grouped reads](../architecture/tool-surface.md#grouped-reads)
+
+Skill 1.18 describes exact owner approval, reported progress and audit-sequence recovery in the gated scalar evaluation. [Reviewed scalar groups](../architecture/tool-surface.md#reviewed-scalar-groups)
+
+Skill 1.19 includes the bounded topology pilot and guides agents toward individual calls, reviewed groups or approved Code Mode based on the workload and measured costs. [Dev3 workflow selection](../architecture/agent-integration.md#dev3-workflow-selection)
+
+The v1.9 release candidate adds the same scope distinction to Copy Agent Prompt for agents that have yet to install the Skill. [Grouped operations setup](../operations/install.md#grouped-operations-in-v19)

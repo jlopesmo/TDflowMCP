@@ -80,7 +80,7 @@ CATALOG: Tuple[Cap, ...] = (
         ("tdflow_whoami", "tdflow_capabilities"), kind="identity",
         note="Every enabled agent can ask who it is and what it may do."),
     Cap("inspect", "inspect", "Read the project, operators, parameters, DAT text and errors",
-        ("tdflow_project_info", "tdflow_list_operators", "tdflow_list_operator_types", "tdflow_get_operator", "tdflow_get_parameters",
+        ("tdflow_project_info", "tdflow_list_operators", "tdflow_list_operator_types", "tdflow_get_operator", "tdflow_get_parameters", "tdflow_read_group",
          "tdflow_describe_network", "tdflow_get_errors", "tdflow_get_dat_text"), ("read",),
         note="Only inside the agent's scopes; anything else is filtered out of the answers."),
     Cap("capture", "inspect", "Look at owner-locked TOP images", ("tdflow_capture_top", "tdflow_compare_tops"), ("read",),
@@ -92,6 +92,18 @@ CATALOG: Tuple[Cap, ...] = (
     # ---- editing ----------------------------------------------------------------------------------------------
     Cap("set_values", "edit", "Set constant parameter values", ("tdflow_set_parameters",), ("update",),
         note="Parameters that run code or name files are never plain values (see below)."),
+    Cap("set_parameter_group", "edit", "Set scalar parameters together in disposable evaluation",
+        ("tdflow_set_parameter_group",), ("read", "update"), approval="always", setting="scalar_evaluation",
+        note="Only owner-marked, unwired Constant TOP color and alpha controls. Review the full ordered plan."),
+    Cap("undo_group", "undo", "Undo a verified scalar group", ("tdflow_undo_group",), ("read", "update"),
+        setting="scalar_evaluation",
+        note="Requires the exact group audit sequence, current grants and unchanged native undo history."),
+    Cap("build_topology", "create", "Build a reviewed disposable topology", ("tdflow_build_topology",),
+        ("read", "create", "update", "delete"), approval="always", setting="topology_evaluation",
+        note="Only the enrolled empty Base COMP and supported stock recipes qualify."),
+    Cap("undo_topology", "undo", "Undo a reviewed disposable topology", ("tdflow_undo_topology",),
+        ("read", "update", "delete"), setting="topology_evaluation",
+        note="Requires the exact group audit sequence, current grants and verified live topology."),
     Cap("wire", "edit", "Wire and unwire operators", ("tdflow_connect", "tdflow_disconnect"), ("update", "read")),
     Cap("dat_data", "edit", "Write text of data DATs", ("tdflow_set_dat_text",), ("update",),
         note="Table and Text DATs the user tagged 'tdflowdata'."),
@@ -191,6 +203,14 @@ def _facts(f: Optional[Mapping]) -> dict:
 
 def _inactive(cap: Cap, f: dict) -> bool:
     return f["active"] is not None and any(t not in f["active"] for t in cap.tools)
+
+
+EVALUATION_SETTINGS = frozenset({"scalar_evaluation", "topology_evaluation"})
+
+
+def _visible_catalog(facts):
+    active = (facts or {}).get("active") or ()
+    return [c for c in CATALOG if c.setting not in EVALUATION_SETTINGS or all(t in active for t in c.tools)]
 
 
 def engine_status(cap: Cap, facts: Optional[Mapping] = None) -> dict:
@@ -297,7 +317,7 @@ def agent_status(cap: Cap, agent: Agent, facts: Optional[Mapping] = None) -> dic
 def catalog_view(facts: Optional[Mapping] = None) -> List[dict]:
     """Every capability with the engine's and each role's status (the matrix's fixed columns)."""
     out = []
-    for c in CATALOG:
+    for c in _visible_catalog(facts):
         out.append({"id": c.id, "group": c.group, "title": c.title, "tools": list(c.tools), "needs": list(c.needs),
                     "approval": bool(c.approval), "kind": c.kind, "capability": c.capability, "setting": c.setting,
                     "engine": engine_status(c, facts),
@@ -306,7 +326,7 @@ def catalog_view(facts: Optional[Mapping] = None) -> List[dict]:
 
 
 def agent_view(agent: Agent, facts: Optional[Mapping] = None) -> Dict[str, dict]:
-    return {c.id: agent_status(c, agent, facts) for c in CATALOG}
+    return {c.id: agent_status(c, agent, facts) for c in _visible_catalog(facts)}
 
 
 def for_agent(agent: Agent, facts: Optional[Mapping] = None, page: str = "") -> dict:
@@ -315,7 +335,7 @@ def for_agent(agent: Agent, facts: Optional[Mapping] = None, page: str = "") -> 
     view = agent_view(agent, facts)
     groups = dict(GROUPS)
     mine: Dict[str, List[dict]] = {s: [] for s in STATUSES}
-    for c in CATALOG:
+    for c in _visible_catalog(facts):
         v = view[c.id]
         item = {"capability": c.title, "group": groups[c.group]}
         if c.tools:
@@ -472,7 +492,7 @@ def compare(before: Agent, after: Agent, facts: Optional[Mapping] = None) -> dic
     """Effective differences, and whether the change gives the agent more access (an escalation)."""
     b, a = agent_view(before, facts), agent_view(after, facts)
     diff, up = [], False
-    for c in CATALOG:
+    for c in _visible_catalog(facts):
         x, y = b[c.id], a[c.id]
         more = (RANK[y["status"]] > RANK[x["status"]] or
                 (RANK[y["status"]] > 0 and bool(set(y["where"]) - set(x["where"]))) or

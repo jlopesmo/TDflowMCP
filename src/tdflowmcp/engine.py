@@ -233,6 +233,18 @@ class Engine:
             return self._deny(base, "INVALID_ARGS", "V1", "; ".join(errs[:5]), None)
         if in_script and tool.handler == "describe_network" and "compact" in args:
             return self._deny(base, "INVALID_ARGS", "V1", "Use compact inspection through a direct MCP call.", None)
+        if in_script and tool.resolver == "read_group":
+            return self._deny(base, "DENIED", "S5", "Use grouped inspection through a direct MCP call.", None)
+        from tdflowmcp import grouped_mutation
+        if in_script and tool.resolver in grouped_mutation.GROUP_RESOLVERS:
+            return self._deny(base, "DENIED", "S5", "Use grouped tools through a direct MCP call.", None)
+        if tool.resolver in grouped_mutation.GROUP_RESOLVERS:
+            if not self._undo_lock.acquire(blocking=False):
+                return self._deny(base, "UNDO_BUSY", "U0", "Another grouped change or recovery is in progress.", None)
+            try:
+                return grouped_mutation.run(self, tool, args, agent, base, m, meta)
+            finally:
+                self._undo_lock.release()
         if tool.resolver == "none":
             return self._run_identity_tool(tool, agent, args, base, t0)
         if tool.resolver == "undo":
@@ -335,7 +347,13 @@ class Engine:
             return tool_error(failure.code, failure.message, audit_seq=oseq, **extra)
         if mutating:
             out.update(audit_seq=oseq, undo_label=label if reversible != "no" else None, reversible=reversible != "no")
-        if _scoped_network_read(tool, args):
+        img = out.pop("_image", None)               # Phase 4: image content, encoded here (handler thread)
+        r = tool_result(out)
+        if isinstance(img, dict) and img.get("bytes"):
+            import base64
+            r["content"].append({"type": "image", "data": base64.b64encode(img["bytes"]).decode("ascii"),
+                                 "mimeType": img.get("mimeType", "image/png")})
+        if _guarded_read(tool, args):
             diagram = tool.handler == "capture_network"
             current = self.identity.agent_for_token(token_id)
             if current is None or current.id != agent.id:
@@ -345,14 +363,29 @@ class Engine:
                 message = "All agents are suspended. No diagram was delivered." if diagram else "All agents are suspended."
                 return self._deny(base, "SUSPENDED", "K1", message, None)
             if self.policy.version(current) != plan["policy_version"]:
-                return self._deny(base, "PRECONDITION_CHANGED", "R0", _network_policy_changed(tool), None)
-        img = out.pop("_image", None)               # Phase 4: image content, encoded here (handler thread)
-        r = tool_result(out)
-        if isinstance(img, dict) and img.get("bytes"):
-            import base64
-            r["content"].append({"type": "image", "data": base64.b64encode(img["bytes"]).decode("ascii"),
-                                 "mimeType": img.get("mimeType", "image/png")})
+                return self._deny(base, "PRECONDITION_CHANGED", "R0", _read_policy_changed(tool), None)
         return r
+
+    def delivery_check(self, token_id, name, args):
+        """Capture handler-safe authorization facts for guarded successful replies."""
+        from tdflowmcp.grouped_mutation import GROUP_RESOLVERS
+        tool = self.registry.get(name)
+        if tool is None or (tool.resolver not in GROUP_RESOLVERS and not _guarded_read(tool, args)):
+            return None
+        agent = self.identity.agent_for_token(token_id)
+        expected = (agent.id, self.policy.version(agent)) if agent is not None else None
+
+        def check():
+            live = self.identity.agent_for_token(token_id)
+            if live is None or expected is None or live.id != expected[0]:
+                return 401, "UNAUTHENTICATED"
+            if self.suspended():
+                return 503, "SUSPENDED"
+            if self.policy.version(live) != expected[1]:
+                return 403, "MCP_RESPONSE_CHANGED"
+            return None
+
+        return check
 
     def draft_request(self, action, args, audit, main, authenticated):
         """Route exact offline data through the same durable worker without dispatching an operator call."""
@@ -379,15 +412,19 @@ class Engine:
     # ---- main-thread steps ---------------------------------------------------------------------
     def _plan(self, tool: Tool, args: dict, agent: Agent) -> dict:
         try:
-            res = self.adapter.resolve(tool, args)
+            res = self._resolve(tool, args, agent)
         except ToolFailure as f:
             # Never reveal what exists (or how it is shaped) outside the caller's scope: if the requested
             # paths are not permitted anyway, report the policy denial instead of the resolution error.
-            pv = self.policy.evaluate(agent, _requested_targets(tool, args, getattr(self.adapter, "path_facts", None)))
+            requested = _requested_targets(tool, args, getattr(self.adapter, "path_facts", None))
+            pv = self.policy.evaluate(agent, requested)
+            denial = {"targets": [[target.action, target.path] for target in requested]} if tool.resolver == "read_group" else {}
             if not pv.allow and pv.code == "DENIED":
-                return {"deny": {"code": pv.code, "rule": pv.rule_id, "reason": pv.reason, "target": pv.target,
-                                 "policy_version": pv.policy_version}}
-            return {"deny": {"code": f.code, "rule": "R0", "reason": f.message, "target": None}}
+                denial.update(code=pv.code, rule=pv.rule_id, reason=pv.reason, target=pv.target,
+                              policy_version=pv.policy_version)
+            else:
+                denial.update(code=f.code, rule="R0", reason=f.message, target=None)
+            return {"deny": denial}
         verdict = self.policy.evaluate(agent, res.targets)
         targets = [[t.action, t.path] for t in res.targets]
         failure = res.context.get("validation_failure")
@@ -482,6 +519,14 @@ class Engine:
         except AuditUnavailable:
             return tool_error("AUDIT_UNAVAILABLE", "The audit store is unavailable, so nothing was requested or executed.")
 
+    def _resolve(self, tool: Tool, args: dict, agent: Agent) -> Resolution:
+        if tool.resolver == "read_group":
+            targets = _requested_targets(tool, args, getattr(self.adapter, "path_facts", None))
+            verdict = self.policy.evaluate(agent, targets)
+            if not verdict.allow:
+                raise ToolFailure(verdict.code, verdict.reason, rule_id=verdict.rule_id)
+        return self.adapter.resolve(tool, args)
+
     def _execute(self, tool: Tool, args: dict, agent: Agent, token_id: str, plan: dict, label: str, snap_id) -> dict:
         # Kill switch and revocation are re-checked right before execution (race with the intent wait).
         if self.suspended():
@@ -489,7 +534,7 @@ class Engine:
         current = self.identity.agent_for_token(token_id)
         if current is None or current.id != agent.id:
             raise ToolFailure("DENIED", "The token was revoked; nothing was executed.")
-        res = self.adapter.resolve(tool, args)
+        res = self._resolve(tool, args, current)
         if [[t.action, t.path] for t in res.targets] != plan["targets"]:
             raise ToolFailure("PRECONDITION_CHANGED", "The project changed since the request was checked; "
                                                       "nothing was executed. Retry.")
@@ -524,8 +569,8 @@ class Engine:
         if plan.get("approved") and v.policy_version != plan["policy_version"]:
             raise ToolFailure("APPROVAL_POLICY_CHANGED", "Your permissions changed since the approval; nothing was "
                                                          "executed. Ask again.")
-        if _scoped_network_read(tool, args) and v.policy_version != plan["policy_version"]:
-            raise ToolFailure("PRECONDITION_CHANGED", _network_policy_changed(tool))
+        if _guarded_read(tool, args) and v.policy_version != plan["policy_version"]:
+            raise ToolFailure("PRECONDITION_CHANGED", _read_policy_changed(tool))
         if self.suspended():
             raise ToolFailure("SUSPENDED", "All agents are suspended; nothing was executed.")
         return self.adapter.execute(tool, args, res, label, lambda ts: self.policy.filter_readable(current, ts)[0])
@@ -830,7 +875,7 @@ class Engine:
             rows = []
         return {"draft_grants": rows, "draft_protected": dict(getattr(self.adapter, "protected", {}))}
 
-    def last_undoable(self, agent_id: str) -> Optional[dict]:
+    def last_undoable(self, agent_id: str, *, ordinary=False) -> Optional[dict]:
         undone = set()
         for ev in self.store.events("agent_id=? AND kind='outcome' AND outcome='ok' AND tool='tdflow_undo'", (agent_id,), 500):
             d = _json(ev.get("detail"))
@@ -839,12 +884,17 @@ class Engine:
         for ev in self.store.events("agent_id=? AND kind='outcome' AND outcome='ok' AND undo_label IS NOT NULL",
                                     (agent_id,), 500):
             if ev["seq"] not in undone and ev["tool"] != "tdflow_undo":
+                if ordinary:
+                    detail = _json(ev.get("detail"))
+                    if detail.get("group_step") and detail.get("undo_runtime") != self._runtime_id:
+                        continue                         # an old evaluation cannot block ordinary recovery after reopening
                 return ev
         return None
 
-    def _undo(self, agent: Agent, expected_seq: Optional[int], base: dict, t0: float, m) -> dict:
+    def _undo(self, agent: Agent, expected_seq: Optional[int], base: dict, t0: float, m,
+              group_detail=None, group_guard=None) -> dict:
         try:
-            rec = self.last_undoable(agent.id)
+            rec = self.last_undoable(agent.id, ordinary=group_guard is None)
         except AuditUnavailable:
             return tool_error("AUDIT_UNAVAILABLE", "The audit store is unavailable, so nothing was undone.")
         if expected_seq is not None and (rec is None or rec["seq"] != expected_seq):
@@ -852,6 +902,10 @@ class Engine:
         if rec is None:
             return self._deny(base, "NOTHING_TO_UNDO", "U0", "you have no audited change to undo", None)
         detail = _json(rec.get("detail"))
+        if detail.get("group_step") and group_guard is None:
+            return self._deny(base, "UNDO_CONFLICT", "U1", "Use grouped recovery for this reviewed edit.", None)
+        if detail.get("group_step") and detail.get("undo_runtime") != self._runtime_id:
+            return self._deny(base, "UNDO_CONFLICT", "U1", "The grouped edit belongs to another runtime.", None)
         if detail.get("reversible", "no") == "no":
             return self._deny(base, "NOT_REVERSIBLE", "U1", "that change is not reversible", None)
         kind = detail.get("kind")
@@ -894,8 +948,10 @@ class Engine:
                 return tool_error("AUDIT_UNAVAILABLE", "The snapshot could not be read, so nothing was undone.")
             if snap is None or snap["restored_at"]:
                 return self._deny(base, "UNDO_FAILED", "U1", "The recovery snapshot is unavailable.", None)
+        rule = "GROUP_UNDO" if group_detail else "U"
         try:
-            seq = self.store.append("intent", decision="ALLOW", rule_id="U", detail={"undoes": rec["seq"]}, **base)
+            seq = self.store.append("intent", decision="ALLOW", rule_id=rule,
+                                    detail=dict(group_detail or {}, undoes=rec["seq"]), **base)
         except AuditUnavailable:
             return tool_error("AUDIT_UNAVAILABLE", "The audit store is unavailable, so nothing was undone.")
 
@@ -920,6 +976,8 @@ class Engine:
                 raise ToolFailure(v.code, v.reason, rule_id=v.rule_id)
             if self.suspended():
                 raise ToolFailure("SUSPENDED", "All agents are suspended; nothing was undone.")
+            if group_guard:
+                group_guard()
             return self.adapter.undo(dict(rec, detail=detail), snap)
         try:
             r = m(run_undo)
@@ -941,15 +999,18 @@ class Engine:
             if outcome == "ok" and snap is not None:
                 self.store.mark_restored(snap["id"])
             oseq = self.store.append("outcome", decision="ALLOW", outcome=outcome, error_code=code, duration_ms=dur,
-                                     detail={"intent_seq": seq, "undoes": rec["seq"] if outcome == "ok" else None,
-                                             "attempted": rec["seq"], "verified": bool(r.get("verified"))}, **base)
+                                     rule_id=rule if group_detail else None,
+                                     detail=dict(group_detail or {}, intent_seq=seq,
+                                                 undoes=rec["seq"] if outcome == "ok" else None,
+                                                 attempted=rec["seq"], verified=bool(r.get("verified"))), **base)
         except AuditUnavailable:
             oseq = None
         if outcome == "unknown" or oseq is None:
             self._audit_failure()
+        extra = {"outcome_state": ("unknown" if oseq is None else outcome)} if group_detail else {}
         if oseq is None and outcome == "ok":
             return tool_error("OUTCOME_UNRECORDED", "The undo ran, but its outcome could not be recorded durably, "
-                              "so all agents were suspended.", undoes=rec["seq"])
+                              "so all agents were suspended.", undoes=rec["seq"], **extra)
         if outcome != "ok":
             msg = {"UNDO_CONFLICT": "The change could not be undone: it is no longer the newest change (another edit, "
                                     "agent or a TouchDesigner restart happened since).",
@@ -958,7 +1019,7 @@ class Engine:
                    "OUTCOME_UNKNOWN": "TouchDesigner did not confirm recovery. Agents were suspended. Inspect the operator.",
                    "TDFLOW_NOT_COOKING": NOT_COOKING}
             return tool_error(code, msg.get(code, "The change could not be undone."), audit_seq=oseq,
-                              undoes=rec["seq"], undone=bool(r.get("undone")), verified=False)
+                              undoes=rec["seq"], undone=bool(r.get("undone")), verified=False, **extra)
         return tool_result({"undone": True, "verified": bool(r.get("verified")), "undoes": rec["seq"],
                             "undone_tool": rec.get("tool"), "audit_seq": oseq})
 
@@ -1399,11 +1460,12 @@ NOT_COOKING = ("TouchDesigner is not running frames right now, so nothing was ex
                "(ask the user to restore it), or it is busy with a long operation. Then retry.")
 
 
-def _scoped_network_read(tool, args):
-    return tool.handler == "capture_network" or (tool.handler == "describe_network" and "compact" in args)
+def _guarded_read(tool, args):
+    return (tool.resolver == "read_group" or tool.handler == "capture_network"
+            or (tool.handler == "describe_network" and "compact" in args))
 
 
-def _network_policy_changed(tool):
+def _read_policy_changed(tool):
     return ("The read policy changed. Request a new diagram." if tool.handler == "capture_network"
             else "Read permissions changed. Inspect again.")
 
@@ -1451,6 +1513,8 @@ def _requested_targets(tool: Tool, args: dict, facts=None) -> List[Target]:
         pairs.append(("read", args["src"]))
     if tool.resolver == "compare_tops":
         pairs.extend(("read", args[side]) for side in ("left", "right"))
+    if tool.resolver == "read_group":
+        pairs.extend(("read", entry["path"]) for entry in args["reads"])
     out = []
     for action, path in pairs:
         prot, anc = facts(path) if facts else ("", "")

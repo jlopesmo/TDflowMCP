@@ -76,6 +76,7 @@ class Response:
     body: bytes = b""
     content_type: str = "application/json"
     headers: Tuple[Tuple[str, str], ...] = ()
+    authorize_send: Optional[Callable[[], Optional[Tuple[int, str]]]] = None
 
     @classmethod
     def json(cls, status: int, obj, headers: Iterable[Tuple[str, str]] = ()) -> "Response":
@@ -368,6 +369,16 @@ class _Handler(BaseHTTPRequestHandler):
     def _reply(self, resp: Response, rid: int, route: str, path: Optional[str], code: str, t0: float,
                principal: Optional[str] = None):
         o = self.server.owner
+        if resp.authorize_send is not None:
+            try:
+                refusal = resp.authorize_send()
+            except Exception as e:
+                o.last_handler_error = type(e).__name__
+                refusal = (503, "MCP_RESPONSE_UNAVAILABLE")
+            if refusal is not None:
+                status, code = refusal
+                o._bump("responses_withheld")
+                resp = error(status, code)
         headers, dropped = _clean_headers(resp.headers)
         if dropped:
             o._bump("response_headers_dropped", dropped)

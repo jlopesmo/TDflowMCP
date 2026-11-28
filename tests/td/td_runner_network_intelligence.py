@@ -23,6 +23,8 @@ def run(comp, ext, T, frames, until, checkpoint, R):
     controls = node(signals, td.baseCOMP, "rack")
     fade = controls.appendCustomPage("Controls").appendFloat("Fade", label="Fade")[0]
     fade.val = .65
+    if os.environ.get("TDFLOW_EFFICIENCY_FIXTURE") == "1":
+        controls.appendCustomPage("Read budget").appendStr("Payload")[0].val = "x" * 40000
     picture = node(root, td.baseCOMP, "picture")
     group = node(picture, td.baseCOMP, "grade")
     plate = node(group, td.constantTOP, "plate")

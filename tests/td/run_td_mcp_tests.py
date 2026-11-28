@@ -35,7 +35,7 @@ TOKENS, STATE = {}, {"cookies": {}}
 EXPECTED_TOOLS = sorted(["tdflow_approval_status", "tdflow_capabilities", "tdflow_capture_network", "tdflow_capture_top", "tdflow_compare_tops", "tdflow_describe_network", "tdflow_lease_scope", "tdflow_experiment_create",
                          "tdflow_edit_custom_parameters", "tdflow_list_operator_types",
                          "tdflow_experiment_promote", "tdflow_experiment_discard", "tdflow_save_project"] + ["tdflow_connect", "tdflow_create_operator", "tdflow_delete_operator", "tdflow_disconnect",
-                         "tdflow_get_dat_text", "tdflow_get_errors", "tdflow_get_operator", "tdflow_get_parameters",
+                         "tdflow_get_dat_text", "tdflow_get_errors", "tdflow_get_operator", "tdflow_get_parameters", "tdflow_read_group",
                          "tdflow_list_operators", "tdflow_project_info", "tdflow_session_list", "tdflow_session_note",
                          "tdflow_set_dat_text", "tdflow_set_parameters", "tdflow_undo", "tdflow_whoami",
                          # Phase 2A memory tools (additive; tested in run_td_memory_tests.py)
@@ -233,6 +233,17 @@ def cp_enabled(data, pid):
     T("dogfood.page_filter_works", ok(gp2) and gp2["parameters"] and all(p["page"] == "Post" for p in gp2["parameters"]),
       result={k: gp2.get(k) for k in ("code", "total")})
     gp3 = B.call("tdflow_get_parameters", {"path": "/project1/fx/level1", "names": ["opacity", "brightness1"]})
+    path = "/project1/fx/level1"
+    grouped = B.call("tdflow_read_group", {"reads": [{"path": path}] * 11 + [
+        {"path": path, "names": ["brightness1", "opacity", "opacity", "NoSuchParameter"]}]})
+    rows = grouped.get("results", [])
+    T("read_group.live_parameter_parity_and_order", ok(grouped) and len(rows) == 12
+      and all(row == {key: go[key] for key in ("path", "type", "family")} for row in rows[:-1])
+      and [par["name"] for par in rows[-1]["parameters"]] == ["brightness1", "opacity"]
+      and {par["name"]: par for par in rows[-1]["parameters"]} == {par["name"]: par for par in gp3["parameters"]})
+    for outside, rule in (("/project1/TDflowMCP", "H3"), ("/project1/out1", "G0")):
+        group_denied = B.call("tdflow_read_group", {"reads": [{"path": outside}, {"path": path}]})
+        T(f"read_group.{rule}_refuses_whole_group", denied(group_denied, rules=(rule,)) and "results" not in group_denied)
     T("dogfood.names_filter", ok(gp3) and sorted(p["name"] for p in gp3["parameters"]) == ["brightness1", "opacity"])
     lo2 = B.call("tdflow_list_operators", {"path": "/project1/fx"})
     ge2 = B.call("tdflow_get_errors", {"path": "/project1/fx"})

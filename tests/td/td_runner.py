@@ -83,6 +83,8 @@ def sha_text(text):
 
 
 def load():
+    if MODE in ("grouped_mutation", "topology"):
+        return S["group_component"]
     if MODE in ("memory_restart", "native_restart", "native_restart2", "native_recover", "codex_restart",
                 "offline_drafts_restart"):
         # The reopened saved .toe already contains the component (loading the .tox again would add a second one).
@@ -120,6 +122,14 @@ def script():
     if MODE == "network_intelligence":
         ext.launcher = lambda url: True
         yield from __import__("td_runner_network_intelligence").run(comp, ext, T, frames, until, checkpoint, R)
+        return
+    if MODE == "grouped_mutation":
+        ext.launcher = lambda url: True
+        yield from __import__("td_runner_grouped_mutation").run(comp, ext, T, frames, until, checkpoint, R)
+        return
+    if MODE == "topology":
+        ext.launcher = lambda url: True
+        yield from __import__("td_runner_topology").run(comp, ext, T, frames, until, checkpoint, R)
         return
     if MODE in ("offline_drafts", "offline_drafts_restart"):
         ext.launcher = lambda url: True
@@ -451,11 +461,16 @@ def on_frame(me, frame):
     if S.get("driver"):
         return
     S["driver"] = True
-    old = td.op("/project1/test_driver/drive")
+    parent = td.op("/project1")
+    if MODE in ("grouped_mutation", "topology"):
+        S["group_component"] = parent.loadTox(TOX)
+        td.run("import td_runner; td_runner.group_frame()", endFrame=True)
+        return
+    old = parent.op("test_driver/drive")
     if old is not None:                          # a saved test project reopened: reuse its driver
         old.par.active = True
         return
-    d = td.op("/project1").create(td.baseCOMP, "test_driver")
+    d = parent.create(td.baseCOMP, "test_driver")
     tm = d.create(td.baseCOMP, "local").create(td.timeCOMP, "time")
     tm.par.independent = True
     tm.par.play = True
@@ -463,6 +478,12 @@ def on_frame(me, frame):
     e.text = DRIVER
     e.par.framestart = True
     e.par.active = True
+
+
+def group_frame():
+    drive()
+    if not S["done"]:
+        td.run("import td_runner; td_runner.group_frame()", delayFrames=1)
 
 
 HANG = {"fh": None, "n": 0}

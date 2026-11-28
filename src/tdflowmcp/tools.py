@@ -8,6 +8,7 @@ Resolver kinds (the adapter turns them into policy Targets):
   none           no operator targets (identity / session tools)
   project        fixed project summary (root read; filtered)
   read_path      read on args.path
+  read_group     read on every path in args.reads
   read_children  read on args.path/* (results filtered)
   read_tree      read on args.path/** (results filtered)
   compare_tops   read on both args.left and args.right
@@ -36,7 +37,7 @@ from tdflowmcp.policy import ACTIONS
 
 RESOLVERS = {"none", "project", "read_path", "read_children", "read_tree", "set_params", "create", "delete",
              "wire", "dat_text", "undo", "memory", "script", "copy", "promote", "discard", "save", "lease",
-             "custom_params", "compare_tops", "draft"}
+             "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group", "build_topology", "undo_topology"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512, "pattern": r"^/[A-Za-z0-9_/]*$",
         "description": "Absolute operator path, e.g. /project1/geo1"}
 NAME = {"type": "string", "minLength": 1, "maxLength": 64, "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
@@ -176,6 +177,13 @@ def core_registry() -> Registry:
                                                       "offset": {"type": "integer", "minimum": 0, "maximum": 10000},
                                                       "limit": {"type": "integer", "minimum": 1, "maximum": 200}}, ["path"]),
            ("read",), "read_path", "get_parameters", read_only=True, idempotent=True))
+    T(Tool("tdflow_read_group", "Read known operators together", "Read 1–12 known operator paths in a single direct MCP call. "
+           "Omit names to get path, type and family. Supply 1–8 exact parameter names for existing parameter details. "
+           "Results follow request order. Every path must be readable. An unavailable target or work limit stops the group. "
+           "Use individual reads for connectors, diagnostics or parameter pages.",
+           obj({"reads": {"type": "array", "minItems": 1, "maxItems": 12, "items": obj({
+               "path": PATH, "names": {"type": "array", "minItems": 1, "maxItems": 8, "items": NAME}}, ["path"])}},
+               ["reads"]), ("read",), "read_group", "read_group", read_only=True, idempotent=True))
     T(Tool("tdflow_set_parameters", "Set parameters", "Use values to set constants or replace expressions with "
            "constants. Use expressions to set Python expression source. It checks syntax and simple literal op() "
            "references before requesting approval. Expression changes, including replacement with a constant, "
@@ -187,6 +195,38 @@ def core_registry() -> Registry:
                 "expressions": {"type": "object", "maxProperties": 50,
                                 "additionalProperties": {"type": "string", "maxLength": 2000}}}, ["path"]),
            ("update", "execute?", "read?"), "set_params", "set_parameters", idempotent=True, reversible="td_undo"))
+    T(Tool("tdflow_set_parameter_group", "Set reviewed scalar parameters together",
+           "Disposable evaluation only. Update up to 12 distinct color or alpha controls on unwired Constant TOPs "
+           "marked tdflowgroup by the owner. Read and update grants and one exact dashboard approval are required. "
+           "Repeat the identical request after approval. The group stops at the first failed step.",
+           obj({"steps": {"type": "array", "minItems": 1, "maxItems": 12, "items": obj({
+               "path": PATH, "name": NAME, "value": {"type": "number", "minimum": 0, "maximum": 1}},
+               ["path", "name", "value"])}}, ["steps"]), ("read", "update"), "write_group", "set_parameter_group"))
+    T(Tool("tdflow_undo_group", "Undo reviewed scalar changes together",
+           "Restore the verified completed prefix of your parameter group, in reverse order, using its group audit "
+           "sequence. Current grants, operator state and exact native undo history must still match.",
+           obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["group_audit_seq"]), ("read", "update"), "undo_group", "undo_group"))
+    node_name = {"type": "string", "pattern": r"^[a-z][a-z0-9_]{0,30}$", "maxLength": 31}
+    port_index = {"type": "integer", "minimum": 0, "maximum": 31}
+    T(Tool("tdflow_build_topology", "Build one reviewed disposable operator network",
+           "Use the owner-enrolled empty Base COMP. List up to six new stock nodes upstream first, optional "
+           "constant TOP color or opacity settings, and exact source and destination indexes for each wire. "
+           "Eligible types: constantTOP, levelTOP, nullTOP, overTOP, constantCHOP, nullCHOP, gridSOP, nullSOP, "
+           "tableDAT and baseCOMP. DAT and COMP nodes are creation-only. Create, configure and wire at most 12 "
+           "operations in total. The complete plan needs one owner "
+           "approval. Repeat the same request after approval. Preserve the returned group_audit_seq for recovery.",
+           obj({"parent": PATH, "nodes": {"type": "array", "minItems": 1, "maxItems": 6, "items": obj({
+               "name": node_name, "type": NAME, "values": {"type": "object", "maxProperties": 4,
+                   "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}}}, ["name", "type"])},
+                "wires": {"type": "array", "maxItems": 6, "items": obj({"src": node_name, "dst": node_name,
+                    "src_index": port_index, "dst_index": port_index}, ["src", "dst", "src_index", "dst_index"])}},
+               ["parent", "nodes"]), ("read", "create", "update", "delete"), "build_topology", "build_topology"))
+    T(Tool("tdflow_undo_topology", "Undo a reviewed disposable topology plan",
+           "Restore the durable completed prefix in reverse order using the exact topology group audit sequence. "
+           "Current inverse grants, operator identities, live topology and native history must match.",
+           obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["group_audit_seq"]), ("read", "update", "delete"), "undo_topology", "undo_topology"))
     custom_name = {"type": "string", "maxLength": 32, "pattern": r"^[A-Z][a-z0-9]*$"}
     short_text = {"type": "string", "minLength": 1, "maxLength": 64}
     choice = obj({"name": {"type": "string", "maxLength": 32, "pattern": r"^[a-z][a-z0-9_]*$"},

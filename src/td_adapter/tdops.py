@@ -36,9 +36,15 @@ from tdflowmcp.engine import Adapter, Resolution, ToolFailure
 from tdflowmcp.policy import ACTIVATION_PARAMS, APPROVABLE_CREATE_TYPES, EXECUTABLE_TYPES, PARAM_DENYLIST, SAFE_CREATE_TYPES, Target
 from tdflowmcp.policy import _name_denied
 from tdflowmcp.store import _TOKENISH
-from tdflowmcp_td import custompars
+from tdflowmcp_td import custompars, topology
 
 DATA_TAG = "tdflowdata"
+GROUP_SCALAR_STYLES = {"colorr": "RGBA", "colorg": "RGBA", "colorb": "RGBA", "alpha": "Float"}
+GROUP_ROOT_LAYOUT = frozenset({"w", "h", "cursor", "topsmoothness", "borderover"})
+# Sorted (path, type) pairs under /local in the fresh Windows 2025.32440 fixture.
+GROUP_STOCK_LOCAL = "0da4efd380de9ffb318b781ec66fdd23379a46de91c05bf96382366d19e47808"
+# Source and settings of the local Replicator and its Text DAT, and local Execute DATs in that fixture.
+GROUP_STOCK_LOCAL_CALLBACKS = "a6a32c0ed197783174d873669eed7ee4513d9b92f454e35ce39c75f5351f2c39"
 DAT_SOURCE_TYPES = frozenset({"tableDAT", "textDAT"}) | APPROVABLE_CREATE_TYPES
 EXPERIMENT_TAG = "tdflowexperiment"     # set by TDflowMCP only (agents cannot set tags, H7)
 EXPERIMENT_KEY = "tdflow_experiment_of"
@@ -63,6 +69,8 @@ MAX_CONNECTOR_ROWS = 24
 MAX_DIAGRAM_CHILDREN = 1024
 MAX_DIAGRAM_CONNECTOR_WORK = 2048
 MAX_COMPACT_OPERATORS = INS.MAX_ROWS
+READ_GROUP_SECONDS = .075
+READ_GROUP_BYTES = 32768
 CHECKPOINT_TOPS = frozenset({"constantTOP", "levelTOP", "noiseTOP", "nullTOP", "outTOP"})
 MAX_CHECKPOINT_TOPS = 24
 README_EMBEDDED = ("Project memory for this TouchDesigner project (TDflowMCP, embedded authority).\n"
@@ -107,6 +115,15 @@ def _sha(text):
 
 def _source_sha(text):
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _read_group_limit(message, completed):
+    return ToolFailure("READ_GROUP_LIMIT", message, _audit={"group_reads_completed": completed})
+
+
+def _check_read_group_deadline(deadline, completed=0):
+    if time.monotonic() > deadline:
+        raise _read_group_limit("The read group exceeded its work limit. Use a smaller group.", completed)
 
 
 def _check_python(source, mode, description):
@@ -173,7 +190,7 @@ def _jsonable(v):
 
 
 class TDAdapter(Adapter):
-    def __init__(self, comp, root_fn, store_fn):
+    def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None, topology_root="", topology_tools=None):
         self.comp = comp
         self._custom_runtime = secrets.token_hex(16)
         self.root_fn = root_fn                   # current Projectroot (main thread)
@@ -183,6 +200,11 @@ class TDAdapter(Adapter):
         self._last_diagram = float("-inf")
         self.memory_changed = False              # Phase 2A: a record was written (Tell Your Coding Agent refresh)
         self._mem_cache = {}                     # (record name, text sha) -> parsed entry (review 9, F5b)
+        self._group_targets = {path: int(o.id) for path in group_paths if (o := td.op(path)) is not None
+                               and o.OPType == "constantTOP" and "tdflowgroup" in o.tags}
+        self._group_manifest = group_manifest if group_paths or topology_root else None
+        self.topology_tools = topology_tools
+        self.topology = topology.NativeTopology(self, topology_root)
         self.refresh_protected()
 
     # ---- protection registry (§3.4: registration, tags for discovery only) --------------------
@@ -238,6 +260,16 @@ class TDAdapter(Adapter):
             return Resolution([])
         if k == "project":
             return Resolution([Target("read", self.root_fn())])
+        if k == "read_group":
+            deadline = time.monotonic() + READ_GROUP_SECONDS
+            targets, operators = [], []
+            for entry in args["reads"]:
+                operator = self._op(entry["path"])
+                operators.append(operator)
+                targets.append(self._facts(operator, "read"))
+                _check_read_group_deadline(deadline)
+            return Resolution(targets, {"operators": operators, "deadline": deadline,
+                                        "read_identity": tuple(int(op.id) for op in operators)})
         if k == "compare_tops":
             tops = tuple(self._op(args[key], "operator") for key in ("left", "right"))
             return Resolution([self._facts(top, "read") for top in tops],
@@ -684,32 +716,65 @@ class TDAdapter(Adapter):
                 return p.page.name if p.page is not None else ""
             except Exception:
                 return ""
-        pars = [p for p in o.pars() if (not page or page_name(p) == page) and (not names or p.name in names)]
-        rows = []
-        for p in pars:
-            def g(attr, default=None, fn=lambda x: x):
-                try:
-                    return fn(getattr(p, attr))
-                except Exception:
-                    return default
-            page_obj = g("page")
-            r = {"name": p.name, "label": g("label", p.name), "page": getattr(page_obj, "name", "") if page_obj else "",
-                 "style": g("style", ""), "mode": g("mode", "", lambda m: str(m).split(".")[-1]),
-                 "custom": bool(g("isCustom", False)), "read_only": bool(g("readOnly", False))}
-            r.update(_par_state(p))
-            r.pop("export_id", None)            # internal approval/undo identity, not a parameter value
-            r["default"] = _jsonable(g("default"))
-            if g("isMenu", False) and not g("menuSource", ""):
-                r["menu"] = list(g("menuNames", []) or [])[:50]
-                if r["custom"]:
-                    r["menu_labels"] = list(g("menuLabels", []) or [])[:50]
-            if r["custom"] and r["style"] in ("Float", "Int"):
-                r["slider_range"] = [g("normMin"), g("normMax")]
-            rows.append(r)
+        rows = [self._parameter_row(p) for p in o.pars()
+                if (not page or page_name(p) == page) and (not names or p.name in names)]
         off, lim = int(args.get("offset", 0)), int(args.get("limit", 100))
         return {"path": o.path, "parameters": rows[off:off + lim], "total": len(rows),
                 "value_note": "Expression, bind and export values are not evaluated by this tool.",
                 "next_offset": off + lim if off + lim < len(rows) else None}
+
+    @staticmethod
+    def _parameter_row(par):
+        def g(attr, default=None, fn=lambda x: x):
+            try:
+                return fn(getattr(par, attr))
+            except Exception:
+                return default
+        page = g("page")
+        row = {"name": par.name, "label": g("label", par.name), "page": getattr(page, "name", "") if page else "",
+               "style": g("style", ""), "mode": g("mode", "", lambda m: str(m).split(".")[-1]),
+               "custom": bool(g("isCustom", False)), "read_only": bool(g("readOnly", False))}
+        row.update(_par_state(par))
+        row.pop("export_id", None)             # internal approval/undo identity, not a parameter value
+        row["default"] = _jsonable(g("default"))
+        if g("isMenu", False) and not g("menuSource", ""):
+            row["menu"] = list(g("menuNames", []) or [])[:50]
+            if row["custom"]:
+                row["menu_labels"] = list(g("menuLabels", []) or [])[:50]
+        if row["custom"] and row["style"] in ("Float", "Int"):
+            row["slider_range"] = [g("normMin"), g("normMax")]
+        return row
+
+    def _t_read_group(self, args, res, label, readable):
+        results = []
+        remaining = READ_GROUP_BYTES
+        deadline = res.context["deadline"]
+        for entry, operator in zip(args["reads"], res.context["operators"]):
+            completed = len(results)
+            _check_read_group_deadline(deadline, completed)
+            try:
+                if "names" in entry:
+                    parameters = []
+                    for name in dict.fromkeys(entry["names"]):
+                        par = getattr(operator.par, name, None)
+                        if isinstance(par, td.Par) and par.name == name:
+                            parameters.append(self._parameter_row(par))
+                        _check_read_group_deadline(deadline, completed)
+                    row = {"path": operator.path, "parameters": parameters}
+                else:
+                    row = {"path": operator.path, "type": operator.OPType, "family": operator.family}
+                remaining -= len(json.dumps(row, ensure_ascii=False, default=str).encode("utf-8")) + 2
+            except ToolFailure:
+                raise
+            except Exception as error:
+                raise ToolFailure("INTERNAL_ERROR", "The operation failed inside TouchDesigner.",
+                                  _audit={"exc": type(error).__name__, "group_reads_completed": completed}) from error
+            if remaining < 0:
+                raise _read_group_limit("The read group exceeded its result size limit. Use a smaller group or read a large "
+                                        "parameter individually.", completed)
+            results.append(row)
+        _check_read_group_deadline(deadline, len(results))
+        return {"results": results, "_audit": {"group_reads_completed": len(results)}}
 
     def _t_get_dat_text(self, args, res, label, readable):
         o = res.context["op"]
@@ -1132,6 +1197,116 @@ class TDAdapter(Adapter):
             out["validated_operator_references"] = res.context["references"]
         return out
 
+    def group_stack(self):
+        stack = self._stack()
+        if stack is None:
+            raise ToolFailure("UNDO_CONFLICT", "The native undo history is unavailable.")
+        return stack
+
+    def group_environment(self, *, topology_root=""):
+        """Require a small disposable graph of plain operators outside this TDflowMCP instance."""
+        roots = {o.path: o for o in td.op("/").children}
+        if set(roots) != {"/project1", "/ui", "/sys", "/local"}:
+            raise ToolFailure("GROUP_ENVIRONMENT", "The disposable project must have no other user networks.")
+        local_nodes = roots["/local"].findChildren()
+        if len(local_nodes) != 54 or _state_sha(sorted((o.path, o.OPType) for o in local_nodes)) != GROUP_STOCK_LOCAL:
+            raise ToolFailure("GROUP_ENVIRONMENT", "The disposable project's local system network changed.")
+        self._check_group_local_callbacks(local_nodes)
+        self._check_group_component()
+        pending = [roots["/project1"]]
+        checked = 0
+        while pending:
+            o = pending.pop()
+            if o == self.comp:
+                continue
+            if topology_root and o.path == topology_root:
+                continue  # the topology adapter verifies this exact enrolled subtree separately
+            checked += 1
+            kinds = ("baseCOMP", "containerCOMP") if checked == 1 else ("baseCOMP", "constantTOP", "nullTOP")
+            if o is None or checked > 64 or o.OPType not in kinds:
+                raise ToolFailure("GROUP_ENVIRONMENT", "Use a disposable project with only Base COMPs and Constant or Null TOPs.")
+            for par in o.pars():
+                if par.isCustom:
+                    raise ToolFailure("GROUP_ENVIRONMENT", "Disposable projects must have no custom controls.")
+                if par.isDefault:
+                    continue
+                if str(par.mode).split(".")[-1] == "CONSTANT":
+                    if o.OPType == "constantTOP" and GROUP_SCALAR_STYLES.get(par.name) == par.style:
+                        continue
+                    if checked == 1 and o.OPType == "containerCOMP":
+                        if par.name in GROUP_ROOT_LAYOUT or (par.name in ("resizecomp", "repocomp")
+                                                             and par.val in (None, "")):
+                            continue
+                raise ToolFailure("GROUP_ENVIRONMENT", "The disposable graph has a setting outside scalar eligibility.")
+            if o.isCOMP:
+                children = o.children
+                if len(children) + checked + len(pending) > 65:
+                    raise ToolFailure("GROUP_ENVIRONMENT", "The disposable evaluation network exceeds the operator limit.")
+                pending.extend(children)
+
+    def _check_group_local_callbacks(self, nodes):
+        facts = []
+        for o in nodes:
+            if o.OPType not in APPROVABLE_CREATE_TYPES and o.OPType not in ("textDAT", "replicatorCOMP"):
+                continue
+            authored = o.OPType != "replicatorCOMP"
+            if authored and not _has_dat_source(o):
+                raise ToolFailure("GROUP_ENVIRONMENT", "A local system callback source cannot be verified.")
+            state = self._callback_state(o, o.text if authored else "")
+            del state["id"]
+            state["inputs"] = [path for path, _ in state["inputs"]]
+            facts.append((o.path, True, state))
+        if _state_sha(sorted(facts)) != GROUP_STOCK_LOCAL_CALLBACKS:
+            raise ToolFailure("GROUP_ENVIRONMENT", "The disposable project's local system callbacks changed.")
+
+    def _check_group_component(self):
+        manifest = self._group_manifest
+        comp = self.comp
+        src, local = comp.op("src"), comp.op("local")
+        if not manifest or src is None or local is None:
+            raise ToolFailure("GROUP_ENVIRONMENT", "The disposable project needs the stock TDflowMCP component.")
+        expected = {name: "textDAT" for name in (*manifest["dats"], "manifest")}
+        expected.update(src="baseCOMP", local="baseCOMP", frame_exec="executeDAT", par_exec="parameterexecuteDAT")
+        if ({o.name: o.OPType for o in comp.children} != expected
+                or {o.name: o.OPType for o in src.children} != {m["dat"]: "textDAT" for m in manifest["modules"].values()}
+                or {o.name: o.OPType for o in local.children} != {"time": "timeCOMP"}):
+            raise ToolFailure("GROUP_ENVIRONMENT", "The disposable project needs the stock TDflowMCP component.")
+        sources = dict(manifest["callbacks"])
+        sources.update({name: manifest["dats"][name] for name in ("loader", "TDflowMCPExt")})
+        for name, entry in sources.items():
+            dat = comp.op(name)
+            if not _has_dat_source(dat) or _source_sha(dat.text.replace("\r\n", "\n")) != entry["sha256"]:
+                raise ToolFailure("GROUP_ENVIRONMENT", "A stock TDflowMCP execution source changed.")
+        watch = comp.op("par_exec").par.op
+        if str(watch.mode).split(".")[-1] != "CONSTANT" or watch.val != "..":
+            raise ToolFailure("GROUP_ENVIRONMENT", "The TDflowMCP parameter callback target changed.")
+
+    def group_scalar(self, step):
+        """Only owner-marked built-in constants qualify. Never evaluate a dynamic parameter for a preview."""
+        o = self._op(step["path"])
+        name = step["name"]
+        if (self._group_targets.get(o.path) != int(o.id) or o.OPType != "constantTOP"
+                or name not in GROUP_SCALAR_STYLES or "tdflowgroup" not in o.tags or o.inputs or o.outputs):
+            raise ToolFailure("GROUP_INELIGIBLE", "Use only owner-marked, unwired Constant TOP color and alpha controls.")
+        par = getattr(o.par, name, None)
+        if (par is None or par.name != name or par.style != GROUP_SCALAR_STYLES[name] or par.isCustom
+                or str(par.mode).split(".")[-1] != "CONSTANT"):
+            raise ToolFailure("GROUP_INELIGIBLE", "Only built-in constant-mode color and alpha controls qualify.")
+        args = {"path": o.path, "values": {name: step["value"]}}
+        res = self._resolve_params(args)
+        if res.context.get("validation_failure") or any(t.action != "update" for t in res.targets):
+            raise ToolFailure("GROUP_INELIGIBLE", "This change is outside the scalar evaluation contract.")
+        state = _par_state(par)
+        value = state["value"]
+        if type(value) not in (int, float) or not 0 <= value <= 1:
+            raise ToolFailure("GROUP_INELIGIBLE", "The current scalar is outside the supported 0–1 recovery range.")
+        return res, {"op_id": int(o.id), "type": o.OPType, "mode": state["mode"], "value": float(value)}
+
+    def apply_group_scalar(self, step, res, label):
+        args = {"path": step["path"], "values": {step["name"]: step["value"]}}
+        out = self._t_set_parameters(args, res, label, None)
+        return out["_audit"]
+
     def _t_create_operator(self, args, res, label, readable):
         parent, cls, path = res.context["parent"], res.context["cls"], res.context["path"]
         if parent.op(args["name"]) is not None:
@@ -1513,6 +1688,8 @@ class TDAdapter(Adapter):
 
     # ---- undo ----------------------------------------------------------------------------------
     def undo(self, record, snapshot=None):
+        if record["detail"].get("topology_after") is not None:
+            return self.topology.undo(record["detail"])
         d = record["detail"]
         kind = d.get("kind")
         if kind == "dat_text":
@@ -1522,6 +1699,10 @@ class TDAdapter(Adapter):
         if not d.get("stack") or self._stack() != d.get("stack"):     # None/unrecorded is never 'unchanged'
             raise ToolFailure("UNDO_CONFLICT", "other changes happened since (or TouchDesigner was restarted)")
         if kind == "set_params":
+            if d.get("group_step"):
+                _, live = self.group_scalar(d["group_step"])
+                if live != d["group_after"]:
+                    raise ToolFailure("UNDO_CONFLICT", "The grouped scalar changed since the edit.")
             o = td.op(d["path"])
             callback_sha = d.get("callback_state_sha256")
             if (o is None or (d.get("op_id") is not None and int(o.id) != d["op_id"])
@@ -1550,7 +1731,14 @@ class TDAdapter(Adapter):
                         e.store(CHECKPOINT_STATE, d.get("checkpoint_digest"))
                 except Exception:
                     pass                                  # _verify below reports it as unverified
-        return {"undone": True, "verified": self._verify(d)}
+        verified = self._verify(d)
+        if d.get("group_step"):
+            try:
+                verified = (verified and self._stack() == d["group_before_stack"]
+                            and self.group_scalar(d["group_step"])[1] == d["group_before"])
+            except Exception:
+                verified = False
+        return {"undone": True, "verified": verified}
 
     def _undo_custom(self, record, snapshot):
         d = record["detail"]
