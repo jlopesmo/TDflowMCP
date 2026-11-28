@@ -126,6 +126,8 @@ The owner accepted the residual risk for local evaluation, approved the Windows 
 
 The owner authorized benchmarking, scoped grouped reads and gated scalar mutation evaluation on `dev`. Compare individual calls, approved Code Mode and structured groups. Validate exact consolidated approval, per-step progress and grouped recovery in disposable projects before deciding whether to expand eligibility. [Development milestone](../milestones/v1.9-agent-efficiency.md) · [ADR-0022](../decisions/0022-agent-efficiency.md)
 
+The dev2 evaluation covers reviewed scalar groups and single-operation topology recovery. A grouped topology pilot and grouped executable effects need separate owner decisions. Any broader rollout also needs a decision on the native deadline, response-delivery authorization and owner reconciliation of an unresolved group journal. [Evaluation evidence](validation-index.md#v190dev2-completion) · [Topology eligibility assessment](../milestones/v1.9-agent-efficiency.md#topology-eligibility-assessment)
+
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
 The owner ran the hands-on check on `1.0.1rc1` and reported it passed ([Issue #3](https://github.com/jlopesmo/TDflowMCP/issues/3#issuecomment-7175371704)): OpenAI Codex selected, Connect Agent approved, the Codex chat in VS Code returned `tdflow_whoami`, TouchDesigner showed `Agent Connected — Ready` and `Codex 0.171.0`. Decided:

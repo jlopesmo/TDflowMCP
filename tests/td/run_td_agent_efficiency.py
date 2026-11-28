@@ -132,23 +132,48 @@ def unchanged_workflows(data, client, agent, candidate):
     root = data["root"]
     network = root + "/grade_delivery"
     source, grade, display = (network + "/" + name for name in ("plate", "grade", "display"))
+    nodes = ((source, "constantTOP"), (grade, "levelTOP"), (display, "nullTOP"))
+    wires = ((source, grade), (grade, display))
+
+    def graph_state(sample, path, *, complete=False):
+        graph = sample.call("tdflow_describe_network", {"path": path})
+        if not mcp.ok(graph) or graph["truncated"] or (complete and graph["filtered"]):
+            return None
+        return {(row["path"], row["type"]) for row in graph["operators"]}, set(map(tuple, graph["edges"]))
+
+    def graph_matches(sample, expected_nodes, expected_wires):
+        return graph_state(sample, network, complete=True) == (set(expected_nodes), set(expected_wires))
+
+    def wire_matches(sample, src, dst):
+        op = sample.call(GET, {"path": dst, "connectors": True})
+        if not mcp.ok(op):
+            return False
+        inputs = op["connectors"]["inputs"]
+        peers = [(row["index"], link["path"], link["index"]) for row in inputs["rows"] for link in row["peers"]]
+        return not inputs["truncated"] and all(row["complete"] for row in inputs["rows"]) and peers == [(0, src, 0)]
 
     def construct(sample):
-        actions = [("tdflow_create_operator", {"parent": root, "name": "grade_delivery", "type": "baseCOMP"})]
-        actions.extend(("tdflow_create_operator", {"parent": network, "name": name, "type": kind})
-                       for name, kind in (("plate", "constantTOP"), ("grade", "levelTOP"), ("display", "nullTOP")))
-        actions.extend(("tdflow_connect", {"src": a, "dst": b}) for a, b in ((source, grade), (grade, display)))
-        for tool, args in actions:
-            if not mcp.ok(sample.call(tool, args)):
-                return False
+        actions = [(network, "tdflow_create_operator", {"parent": root, "name": "grade_delivery", "type": "baseCOMP"})]
+        actions.extend((path, "tdflow_create_operator", {"parent": network, "name": path.rsplit("/", 1)[1], "type": kind})
+                       for path, kind in nodes)
+        actions.extend(((a, b), "tdflow_connect", {"src": a, "dst": b, "src_index": 0, "dst_index": 0}) for a, b in wires)
+        sequences = {}
+        for target, tool, args in actions:
+            reply = sample.call(tool, args)
+            valid = mcp.ok(reply) and type(reply.get("audit_seq")) is int
+            gate.T("efficiency.topology_construct_step", valid, tool=tool, target=target,
+                   code=reply.get("code"), audit_seq=reply.get("audit_seq"))
+            if not valid:
+                return sequences, False
+            sequences[target] = reply["audit_seq"]
+        paths = [path for path, _ in nodes]
         if candidate:
-            result = sample.call(GROUP, {"reads": [{"path": path} for path in (source, grade, display)]})
+            result = sample.call(GROUP, {"reads": [{"path": path} for path in paths]})
             types = [row["type"] for row in result.get("results", [])]
         else:
-            types = [sample.call(GET, {"path": path}).get("type") for path in (source, grade, display)]
-        graph = sample.call("tdflow_describe_network", {"path": network})
-        return types == ["constantTOP", "levelTOP", "nullTOP"] and set(map(tuple, graph.get("edges", []))) == {
-            (source, grade), (grade, display)}
+            types = [sample.call(GET, {"path": path}).get("type") for path in paths]
+        return sequences, (types == [kind for _, kind in nodes] and graph_matches(sample, nodes, wires)
+                           and all(wire_matches(sample, *wire) for wire in wires))
 
     def edit(sample):
         reply = sample.call("tdflow_set_parameters", {"path": grade, "values": {"opacity": .375}})
@@ -158,14 +183,51 @@ def unchanged_workflows(data, client, agent, candidate):
     def restore(sample, audit_seq):
         reply = sample.call("tdflow_undo", {"expected_audit_seq": audit_seq})
         read = sample.call(PARAMS, {"path": grade, "names": ["opacity"]})
-        return mcp.ok(reply) and reply.get("verified") is True and read["parameters"][0]["value"] == 1
+        return (mcp.ok(reply) and reply.get("verified") is True and reply.get("undoes") == audit_seq
+                and read["parameters"][0]["value"] == 1)
 
-    built, construction = Sample(client, agent).run(construct)
-    sequence, edit_metrics = Sample(client, agent).run(edit)
+    def restore_topology(sample, sequences, before):
+        def undo(target, tool):
+            seq = sequences[target]
+            reply = sample.call("tdflow_undo", {"expected_audit_seq": seq})
+            verified = (mcp.ok(reply) and reply.get("verified") is True and reply.get("undoes") == seq
+                        and reply.get("undone_tool") == tool)
+            gate.T("efficiency.topology_inverse_receipt", verified, tool=tool, target=target,
+                   code=reply.get("code"), expected_seq=seq, audit_seq=reply.get("audit_seq"))
+            return verified
+
+        conflict = sample.call("tdflow_undo", {"expected_audit_seq": sequences[wires[0]]})
+        unchanged = conflict.get("code") == "UNDO_CONFLICT" and graph_matches(sample, nodes, wires)
+        gate.T("efficiency.topology_stale_inverse_refused", unchanged)
+        if not unchanged:
+            return False
+        for index, wire in reversed(list(enumerate(wires))):
+            if not (undo(wire, "tdflow_connect") and graph_matches(sample, nodes, wires[:index])):
+                return False
+        for index, (path, _) in reversed(list(enumerate(nodes))):
+            if not (undo(path, "tdflow_create_operator") and graph_matches(sample, nodes[:index], ())):
+                return False
+        restored = (undo(network, "tdflow_create_operator") and sample.call(GET, {"path": network}).get("code") == "NOT_FOUND"
+                    and before is not None and graph_state(sample, root) == before)
+        audit = sample.audit(after=sample.after, limit=100)
+        recovery = sorted((event for event in audit["events"] if event["tool"] == "tdflow_undo"),
+                          key=lambda event: event["seq"])
+        refused = [event for event in recovery if event["kind"] == "deny" and event["error_code"] == "UNDO_CONFLICT"]
+        undone = [event["detail"]["undoes"] for event in recovery if event["kind"] == "outcome" and event["outcome"] == "ok"]
+        linked = not audit["more"] and len(refused) == 1 and undone == list(reversed(sequences.values()))
+        gate.T("efficiency.topology_inverse_audit", linked)
+        return restored and linked
+
+    before = graph_state(Sample(client, agent), root)
+    (sequences, built), construction = Sample(client, agent).run(construct)
+    sequence, edit_metrics = Sample(client, agent).run(edit) if built else (None, {})
     restored, restore_metrics = Sample(client, agent).run(lambda sample: restore(sample, sequence)) if sequence else (False, {})
     gate.T("efficiency.construction", built)
     gate.T("efficiency.edit", bool(sequence))
     gate.T("efficiency.recovery", restored)
+    topology_restored = restore_topology(Sample(client, agent), sequences, before) if restored else None
+    gate.T("efficiency.topology_recovery", topology_restored is True,
+           status={None: "prerequisite_failed", False: "failed", True: "verified"}[topology_restored])
     EVIDENCE["workflows"] = {"construction": construction, "edit": edit_metrics, "recovery": restore_metrics}
 
 
