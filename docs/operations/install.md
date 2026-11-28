@@ -94,6 +94,8 @@ For a disposable evaluation, choose one workflow below. Set its environment vari
 
 Start with a plain project using the stock system and component callbacks and a small user graph. When the agent submits the write plan, review its exact targets, values and steps in TouchDesigner, then have the agent repeat that request. Keep the original `group_audit_seq` for grouped undo. If a result is uncertain or delivery is withheld, inspect the owner audit log and the native state before asking the agent to repeat an edit. Close the disposable process and its launching terminal when finished.
 
+If you see `GROUP_ENVIRONMENT`, check the disposable fixture. Keep one user root at `/project1`. Outside the TDflowMCP component and the enrolled topology subtree, use only Base COMPs and Constant or Null TOPs. Keep the ambient graph within 64 operators, with stock callbacks and no custom controls. If the disposable `/project1` Container COMP has nondefault panel targets, clear its `resizecomp` and `repocomp` fields. Leave the installed system and TDflowMCP callbacks as shipped.
+
 **If Codex does not connect.**
 - *Installed Agents* says `Codex (too old)`: the Codex VS Code extension is older than 26.1117. Update it, then pulse
   Connect Agent again.
