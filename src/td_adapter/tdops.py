@@ -63,6 +63,8 @@ MAX_CONNECTOR_ROWS = 24
 MAX_DIAGRAM_CHILDREN = 1024
 MAX_DIAGRAM_CONNECTOR_WORK = 2048
 MAX_COMPACT_OPERATORS = INS.MAX_ROWS
+READ_GROUP_SECONDS = .075
+READ_GROUP_BYTES = 32768
 CHECKPOINT_TOPS = frozenset({"constantTOP", "levelTOP", "noiseTOP", "nullTOP", "outTOP"})
 MAX_CHECKPOINT_TOPS = 24
 README_EMBEDDED = ("Project memory for this TouchDesigner project (TDflowMCP, embedded authority).\n"
@@ -107,6 +109,15 @@ def _sha(text):
 
 def _source_sha(text):
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _read_group_limit(message, completed):
+    return ToolFailure("READ_GROUP_LIMIT", message, _audit={"group_reads_completed": completed})
+
+
+def _check_read_group_deadline(deadline, completed=0):
+    if time.monotonic() > deadline:
+        raise _read_group_limit("The read group exceeded its work limit. Use a smaller group.", completed)
 
 
 def _check_python(source, mode, description):
@@ -238,6 +249,16 @@ class TDAdapter(Adapter):
             return Resolution([])
         if k == "project":
             return Resolution([Target("read", self.root_fn())])
+        if k == "read_group":
+            deadline = time.monotonic() + READ_GROUP_SECONDS
+            targets, operators = [], []
+            for entry in args["reads"]:
+                operator = self._op(entry["path"])
+                operators.append(operator)
+                targets.append(self._facts(operator, "read"))
+                _check_read_group_deadline(deadline)
+            return Resolution(targets, {"operators": operators, "deadline": deadline,
+                                        "read_identity": tuple(int(op.id) for op in operators)})
         if k == "compare_tops":
             tops = tuple(self._op(args[key], "operator") for key in ("left", "right"))
             return Resolution([self._facts(top, "read") for top in tops],
@@ -684,32 +705,65 @@ class TDAdapter(Adapter):
                 return p.page.name if p.page is not None else ""
             except Exception:
                 return ""
-        pars = [p for p in o.pars() if (not page or page_name(p) == page) and (not names or p.name in names)]
-        rows = []
-        for p in pars:
-            def g(attr, default=None, fn=lambda x: x):
-                try:
-                    return fn(getattr(p, attr))
-                except Exception:
-                    return default
-            page_obj = g("page")
-            r = {"name": p.name, "label": g("label", p.name), "page": getattr(page_obj, "name", "") if page_obj else "",
-                 "style": g("style", ""), "mode": g("mode", "", lambda m: str(m).split(".")[-1]),
-                 "custom": bool(g("isCustom", False)), "read_only": bool(g("readOnly", False))}
-            r.update(_par_state(p))
-            r.pop("export_id", None)            # internal approval/undo identity, not a parameter value
-            r["default"] = _jsonable(g("default"))
-            if g("isMenu", False) and not g("menuSource", ""):
-                r["menu"] = list(g("menuNames", []) or [])[:50]
-                if r["custom"]:
-                    r["menu_labels"] = list(g("menuLabels", []) or [])[:50]
-            if r["custom"] and r["style"] in ("Float", "Int"):
-                r["slider_range"] = [g("normMin"), g("normMax")]
-            rows.append(r)
+        rows = [self._parameter_row(p) for p in o.pars()
+                if (not page or page_name(p) == page) and (not names or p.name in names)]
         off, lim = int(args.get("offset", 0)), int(args.get("limit", 100))
         return {"path": o.path, "parameters": rows[off:off + lim], "total": len(rows),
                 "value_note": "Expression, bind and export values are not evaluated by this tool.",
                 "next_offset": off + lim if off + lim < len(rows) else None}
+
+    @staticmethod
+    def _parameter_row(par):
+        def g(attr, default=None, fn=lambda x: x):
+            try:
+                return fn(getattr(par, attr))
+            except Exception:
+                return default
+        page = g("page")
+        row = {"name": par.name, "label": g("label", par.name), "page": getattr(page, "name", "") if page else "",
+               "style": g("style", ""), "mode": g("mode", "", lambda m: str(m).split(".")[-1]),
+               "custom": bool(g("isCustom", False)), "read_only": bool(g("readOnly", False))}
+        row.update(_par_state(par))
+        row.pop("export_id", None)             # internal approval/undo identity, not a parameter value
+        row["default"] = _jsonable(g("default"))
+        if g("isMenu", False) and not g("menuSource", ""):
+            row["menu"] = list(g("menuNames", []) or [])[:50]
+            if row["custom"]:
+                row["menu_labels"] = list(g("menuLabels", []) or [])[:50]
+        if row["custom"] and row["style"] in ("Float", "Int"):
+            row["slider_range"] = [g("normMin"), g("normMax")]
+        return row
+
+    def _t_read_group(self, args, res, label, readable):
+        results = []
+        remaining = READ_GROUP_BYTES
+        deadline = res.context["deadline"]
+        for entry, operator in zip(args["reads"], res.context["operators"]):
+            completed = len(results)
+            _check_read_group_deadline(deadline, completed)
+            try:
+                if "names" in entry:
+                    parameters = []
+                    for name in dict.fromkeys(entry["names"]):
+                        par = getattr(operator.par, name, None)
+                        if isinstance(par, td.Par) and par.name == name:
+                            parameters.append(self._parameter_row(par))
+                        _check_read_group_deadline(deadline, completed)
+                    row = {"path": operator.path, "parameters": parameters}
+                else:
+                    row = {"path": operator.path, "type": operator.OPType, "family": operator.family}
+                remaining -= len(json.dumps(row, ensure_ascii=False, default=str).encode("utf-8")) + 2
+            except ToolFailure:
+                raise
+            except Exception as error:
+                raise ToolFailure("INTERNAL_ERROR", "The operation failed inside TouchDesigner.",
+                                  _audit={"exc": type(error).__name__, "group_reads_completed": completed}) from error
+            if remaining < 0:
+                raise _read_group_limit("The read group exceeded its result size limit. Use a smaller group or read a large "
+                                        "parameter individually.", completed)
+            results.append(row)
+        _check_read_group_deadline(deadline, len(results))
+        return {"results": results, "_audit": {"group_reads_completed": len(results)}}
 
     def _t_get_dat_text(self, args, res, label, readable):
         o = res.context["op"]

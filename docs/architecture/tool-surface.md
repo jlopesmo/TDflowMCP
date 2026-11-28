@@ -60,6 +60,14 @@ An omitted path gives no evidence about its existence. Check your read scopes be
 
 Use `parameters: [{"path": "/project1/fx/level1", "names": ["opacity"]}]` for selected parameters on the page. Results label expression, bind or export mode, literal candidates and unresolved cases. Static candidates describe a stored reference. Use a named parameter read to see the applicable current state. [ADR-0021](../decisions/0021-compact-network-inspection.md)
 
+### Grouped reads
+
+The v1.9 development prototype adds `tdflow_read_group` for known operators. Send `{"reads": [{"path": "/project1/fx"}, {"path": "/project1/fx/level1", "names": ["opacity"]}]}` in a direct MCP call. A group contains 1–12 reads. Without `names`, an entry returns `path`, `type` and `family`. With 1–8 exact names it returns `path` and the existing parameter metadata in `parameters`. Results and matching parameter names follow request order. Repeated names within one entry collapse, and missing names are omitted.
+
+The request checks every target. A denied or missing operator, a changed target or policy, or a work or size limit withholds the entire result. Use individual tools for detailed topology, connectors, diagnostic text or parameter pages. [Proposed ADR-0022](../decisions/0022-agent-efficiency.md)
+
+For expression, bind and export modes, parameter rows contain stored state and `value: null`. The grouped read leaves evaluation to TouchDesigner. The 32 KiB cap applies to row data before MCP wraps it in text and structured content.
+
 **Experiments and save (Phase 3 increment 2, implemented; [record](../research/2026-11-23-phase-3-experiments.md)):**
 
 | Tool | Classification | Purpose |

@@ -415,3 +415,9 @@ The clean local candidate from `ae3ea28452819c9cc705f84dd58ebf6bc1fde6b6` passed
 ### v1.8.0 release
 
 The annotated `v1.8.0` tag points to PR #30's merge commit `5936684bebbea349fb56cd1acb434491e62704a1`. Full packaged acceptance passed on Windows with TouchDesigner 2025.32440. The owner accepted the documented timing and availability residual for local evaluation. The public release contains five independently verified assets. [Public release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.8.0) · [Release receipts](validation-index.md#v180-tagged-release)
+
+## v1.9 Agent Efficiency development
+
+The `1.9.0.dev1` development component adds a direct read group for exact operator identities and named parameters. It authorizes every target before native resolution and records them in one durable audit pair. The disposable Windows and TouchDesigner 2025.32440 fixture passed 59 checks. Both real clients verified eight facts in one grouped request. The matched scripted benchmark favored the grouped read for known targets. Existing construction, edit and exact undo were verified using individual write commands in the fixture. [Measured evidence](validation-index.md#v19-agent-efficiency-development)
+
+The development binary passed full packaged compatibility checks. Independent code and security review recorded the cooperative deadline and the remaining timing window between the ordinary engine handoff check and transport. Grouped mutations, consolidated approvals and grouped undo await separate owner review. [Proposed ADR-0022](../decisions/0022-agent-efficiency.md) · [Packaged results](validation-index.md#v19-agent-efficiency-development)

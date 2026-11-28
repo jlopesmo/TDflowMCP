@@ -80,7 +80,7 @@ CATALOG: Tuple[Cap, ...] = (
         ("tdflow_whoami", "tdflow_capabilities"), kind="identity",
         note="Every enabled agent can ask who it is and what it may do."),
     Cap("inspect", "inspect", "Read the project, operators, parameters, DAT text and errors",
-        ("tdflow_project_info", "tdflow_list_operators", "tdflow_list_operator_types", "tdflow_get_operator", "tdflow_get_parameters",
+        ("tdflow_project_info", "tdflow_list_operators", "tdflow_list_operator_types", "tdflow_get_operator", "tdflow_get_parameters", "tdflow_read_group",
          "tdflow_describe_network", "tdflow_get_errors", "tdflow_get_dat_text"), ("read",),
         note="Only inside the agent's scopes; anything else is filtered out of the answers."),
     Cap("capture", "inspect", "Look at owner-locked TOP images", ("tdflow_capture_top", "tdflow_compare_tops"), ("read",),

@@ -786,6 +786,7 @@
     "tdflow_get_errors",
     "tdflow_get_operator",
     "tdflow_get_parameters",
+    "tdflow_read_group",
     "tdflow_handoff_create",
     "tdflow_handoff_resume",
     "tdflow_lease_scope",

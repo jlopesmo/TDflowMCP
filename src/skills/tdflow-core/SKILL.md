@@ -2,19 +2,19 @@
 name: tdflow-core
 description: Use when working in a TouchDesigner project through the TDflowMCP MCP server (tools named tdflow_*). Covers checking identity and scope first, reporting what you may do (tdflow_capabilities), reading before changing, small audited changes, verified undo, resuming and handing over tasks through project memory, the kill switch, denials and what never to do without the user.
 metadata:
-  tdflow-skill-version: "1.16"
+  tdflow-skill-version: "1.17"
 ---
 
 # Working in TouchDesigner with TDflowMCP
 
-TDflowMCP skill version 1.16 (tool surface 1). This file is guidance. The TDflowMCP server enforces
+TDflowMCP skill version 1.17 (tool surface 1). This file is guidance. The TDflowMCP server enforces
 every permission itself; nothing here grants access.
 
 ## 1. Start every session with `tdflow_whoami`
 - It returns your role, your scopes (which operator paths you may read or change, and which actions),
   the project root, `server_version`, `tool_surface_version` and `expected_skill_version`.
-- If `expected_skill_version` differs from this skill's version (1.16), tell the user: "The TDflowMCP
-  Skills on this computer are version 1.16 but the component expects <version>. Update them from the
+- If `expected_skill_version` differs from this skill's version (1.17), tell the user: "The TDflowMCP
+  Skills on this computer are version 1.17 but the component expects <version>. Update them from the
   component's Setup page." Then continue carefully, trusting the server's answers over this file.
 - Work only inside your scopes. Do not probe paths outside them: denials are recorded in the audit log.
 - For reusable components, use `tdflow_list_operator_types` for suitable local types. Use `guidance: true` for
@@ -103,6 +103,9 @@ every permission itself; nothing here grants access.
   Add `dependencies: true` for native wire indexes between returned operators. Use `parameters` to
   request named reference candidates on those operators. A literal reference is a lead to verify with
   exact parameter reads. Use connector inspection to check omitted links and exact ports.
+- Use a direct `tdflow_read_group` call for identity or named parameter details on several known readable operators.
+  Send 1–12 entries in `reads`, each with an exact `path` and optional 1–8 parameter `names`. Results follow request
+  order. If the group fails, no rows are delivered. Use individual calls for ports and diagnostics.
 - To inspect the arrangement visually, call `tdflow_capture_network` on a readable component. Match the
   numbered markers in the schematic PNG to the returned nodes, positions, and connector indexes. Only
   readable direct children and their shared wires are depicted. An absent wire in the image cannot establish

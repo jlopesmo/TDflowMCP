@@ -675,3 +675,44 @@ The candidate adds unit and packaged native prompt checks for compact depth, pag
 - Full tagged packaged acceptance passed. In-TouchDesigner and harness counts were component **35/35 + 187/187**, Setup **59/59 + 71/71**, MCP **103/103 + 295/295**, gate and audit recovery **50/50 + 105/105**, memory **54/54 + 182/182**, onboarding **7/7 + 47/47**, Claude Code **90/90 + 83/83**, and Codex **55/55 + 68/68**. Also passed offline drafting with real clients **106/106**, network diagrams **43/43**, diagnostics **58/58** and native UI **16/16**.
 - GitHub-hosted Windows and Ubuntu independently downloaded all five public files anonymously, matched each size and SHA-256 to the local package, and verified byte equality, the checksum anchor and the tagged source commit. Public metadata preserved the nine prior releases, nine annotated tags and 47 earlier assets. [Public release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.8.0) · [Verification run](https://github.com/jlopesmo/TDflowMCP/actions/runs/46164116574) · [Windows](https://github.com/jlopesmo/TDflowMCP/actions/runs/46164116574/job/141037745359) · [Ubuntu](https://github.com/jlopesmo/TDflowMCP/actions/runs/46164116574/job/141037745563)
 - On 2026-11-28 the owner authorized merging the separate README and release-receipt PR after the hosted verification and that PR's Windows and Ubuntu checks pass.
+
+## v1.9 Agent Efficiency development
+
+The matched baseline uses the published v1.8.0 `.tox` with SHA-256 `33d57421c37eab9e1451b25604c057b6f7f5a33f29ccfaf92571618deeba8ff1`. The final `1.9.0.dev1` binary has SHA-256 `4887c221be81cf64dc90eba6a290b43f7962ed62aea8883586059ce983b188ef` and source digest `140e1e95a1c238ee1135eabeea01075070eb14e25136bc043f57686763dd3ec8`. The build matched its embedded hashes on Windows with TouchDesigner 2025.32440. Disposable scripted fixtures use existing creation, edit, approval and undo tools. Real clients receive only scoped read tools.
+
+`python -I -B tests/td/run_td_agent_efficiency.py` passed **43/43** on v1.8.0 and **59/59** on dev1, including sequential real clients. The group omitted unavailable parameter names and withheld every row on denial, a missing target or an oversized 40,000-character parameter. The size-limit audit outcome accounted for the completed prefix without recording parameter content. Engine unit tests verified ordered refusal targets and post-outcome withholding after token, suspension or policy changes.
+
+The v1.8.0 MCP suite rerun from an exact Git archive passed **103/103 native + 295/295 harness**. The archive's initial replay needed its ignored `build/` directory for a browser screenshot. The tagged suite also verified the existing 20 scalar edits. Its legacy benchmark measured 1734.60 ms and 6,473 request-plus-structured-response bytes for 20 individual calls, and 1466.70 ms and 1,978 bytes for the approved script execution with 20 facade calls. That script timing excludes approval and its request. The read comparison below measures the full Code Mode workflow and raw HTTP response bodies.
+
+### Matched scripted comparison
+
+Each cell gives agent MCP calls, HTTP response bytes, server audit duration in ms, MCP wall time in ms, and full scripted elapsed time in ms, in that order. Results are medians of three repeats per mode and size. Server audit duration includes the durable intent wait and ends before the outcome write. Code Mode uses only the outer outcome duration to avoid double-counting. Its two MCP calls request and redeem approval. Full scripted elapsed time includes the owner decision in the harness. Code Mode returns selected facts, grouped reads return ordered identity or named-parameter rows, and individual reads return their usual detailed bodies.
+
+| Reads | v1.8.0 individual | dev1 individual | dev1 Code Mode | dev1 grouped |
+|---:|---|---|---|---|
+| 4 | 4 / 3,920 / 262 / 599.36 / 599.73 | 4 / 3,921 / 162 / 332.81 / 333.11 | 2 / 3,053 / 366 / 484.57 / 567.39 | 1 / 838 / 39 / 83.00 / 83.07 |
+| 8 | 8 / 7,429 / 506 / 1,149.43 / 1,150.15 | 8 / 7,429 / 317 / 665.03 / 665.62 | 2 / 3,801 / 680 / 800.19 / 882.66 | 1 / 2,237 / 39 / 82.40 / 82.49 |
+| 12 | 12 / 10,693 / 791 / 1,765.17 / 1,766.25 | 12 / 10,693 / 481 / 998.80 / 999.71 | 2 / 4,539 / 938 / 1,066.14 / 1,149.81 | 1 / 3,144 / 40 / 83.28 / 83.37 |
+
+The v1.8.0 Code Mode wall times were 849.73, 1,197.10, 1,685.76 ms at the same sizes. Code Mode recorded 5, 9 and 13 audit outcomes. Individual reads recorded one per call. Each grouped request recorded one outcome with every ordered target. The bounded group is the prototype choice for known targets because it saves repeated dispatch and audit round trips while retaining the ordinary authorization and durability path. [Proposed ADR-0022](../decisions/0022-agent-efficiency.md)
+
+| Existing workflow | Calls v1.8.0 → dev1 | HTTP response bytes | Server audit ms | MCP wall ms | Scripted elapsed ms |
+|---|---:|---:|---:|---:|---:|
+| Build and verify a Base COMP with a wired TOP chain | 10 → 8 | 8,488 → 6,320 | 632 → 319 | 1,482.99 → 665.21 | 1,483.73 → 665.77 |
+| Edit one constant and verify it | 2 → 2 | 1,358 → 1,358 | 133 → 83 | 333.24 → 200.45 | 333.39 → 200.59 |
+| Undo the exact audit sequence and verify restoration | 2 → 2 | 1,139 → 1,139 | 149 → 95 | 333.30 → 181.82 | 333.46 → 181.95 |
+
+The construction improvement is in the three verification reads. Both versions used existing individual write and undo calls. These workflow timings are single scripted samples.
+
+### Live read-only clients
+
+| Client | Correct facts | Calls v1.8.0 → dev1 | HTTP response bytes | Server audit ms | MCP HTTP request intervals, ms | Client elapsed seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| Claude Code | 8/8 → 8/8 | 8 → 1 | 8,301 → 2,351 | 526 → 38 | 1,092.70 → 79.65 | 17.94 → 13.93 |
+| Codex | 8/8 → 8/8 | 8 → 1 | 7,421 → 2,236 | 941 → 48 | 578.72 → 87.32 | 14.59 → 9.45 |
+
+MCP wall time counts overlapping HTTP intervals once. Claude Code reported API time of 14.16 → 10.59 seconds. Codex telemetry does not isolate provider time. The reported elapsed time for each client and version is one sequential session. Earlier concurrent sessions verified the same facts and showed timing variation, including one slower Claude Code end-to-end sample.
+
+The shared authorization and audit path received independent read-only Claude Code and Codex review, with final input SHA-256 `a9ca241b9bd9ab283e4f2f0a514130556b282e529f893b19dadabda89759056d`. The review confirmed the exact-name serializer parity, denied-target precheck, ordered audit for refusal and success, and data withholding at the engine handoff. The earlier audit findings were addressed by retaining the requested targets on planning refusal and the completed prefix on handler failures. Review carries the cooperative native deadline and the remaining engine-to-transport timing window as development limitations. Neither reviewer identified a scope leak in the supplied code. [Proposed ADR-0022](../decisions/0022-agent-efficiency.md)
+
+Standalone Windows Python and TouchDesigner bundled Python each ran **631 tests** and returned `OK`, with four and three skips. Setup and dashboard JavaScript syntax checks and **179/179** browser checks passed. The packaged development `.tox` passed component **35/35 native + 187/187 harness**, Setup **59/59 + 71/71**, MCP **103/103 + 298/298**, audit and restart **49/49 + 105/105**, memory **54/54 + 182/182**, onboarding **7/7 + 47/47**, native Claude Code **90/90 + 83/83**, and Codex **55/55 + 68/68**. It also passed the offline draft **106/106**, network diagram **43/43**, diagnostics **58/58**, and native visual **16/16** suites. Live onboarding reported installed and expected Skill 1.17. The local artifact was built before committing with the same verified source digest.

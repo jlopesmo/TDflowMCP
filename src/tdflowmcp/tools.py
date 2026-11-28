@@ -8,6 +8,7 @@ Resolver kinds (the adapter turns them into policy Targets):
   none           no operator targets (identity / session tools)
   project        fixed project summary (root read; filtered)
   read_path      read on args.path
+  read_group     read on every path in args.reads
   read_children  read on args.path/* (results filtered)
   read_tree      read on args.path/** (results filtered)
   compare_tops   read on both args.left and args.right
@@ -36,7 +37,7 @@ from tdflowmcp.policy import ACTIONS
 
 RESOLVERS = {"none", "project", "read_path", "read_children", "read_tree", "set_params", "create", "delete",
              "wire", "dat_text", "undo", "memory", "script", "copy", "promote", "discard", "save", "lease",
-             "custom_params", "compare_tops", "draft"}
+             "custom_params", "compare_tops", "draft", "read_group"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512, "pattern": r"^/[A-Za-z0-9_/]*$",
         "description": "Absolute operator path, e.g. /project1/geo1"}
 NAME = {"type": "string", "minLength": 1, "maxLength": 64, "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
@@ -176,6 +177,13 @@ def core_registry() -> Registry:
                                                       "offset": {"type": "integer", "minimum": 0, "maximum": 10000},
                                                       "limit": {"type": "integer", "minimum": 1, "maximum": 200}}, ["path"]),
            ("read",), "read_path", "get_parameters", read_only=True, idempotent=True))
+    T(Tool("tdflow_read_group", "Read known operators together", "Read 1–12 known operator paths in a single direct MCP call. "
+           "Omit names to get path, type and family. Supply 1–8 exact parameter names for existing parameter details. "
+           "Results follow request order. Every path must be readable. An unavailable target or work limit stops the group. "
+           "Use individual reads for connectors, diagnostics or parameter pages.",
+           obj({"reads": {"type": "array", "minItems": 1, "maxItems": 12, "items": obj({
+               "path": PATH, "names": {"type": "array", "minItems": 1, "maxItems": 8, "items": NAME}}, ["path"])}},
+               ["reads"]), ("read",), "read_group", "read_group", read_only=True, idempotent=True))
     T(Tool("tdflow_set_parameters", "Set parameters", "Use values to set constants or replace expressions with "
            "constants. Use expressions to set Python expression source. It checks syntax and simple literal op() "
            "references before requesting approval. Expression changes, including replacement with a constant, "

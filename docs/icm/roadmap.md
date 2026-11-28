@@ -122,6 +122,10 @@ The dev2 evaluation extends the runtime-checked guide and compares both real cli
 
 The owner accepted the residual risk for local evaluation, approved the Windows and TouchDesigner 2025.32440 waiver for v1.8.0 only and authorized promotion. The clean annotated-tag build passed full package acceptance and both hosted platforms verified the public downloads. [Tagged release evidence](validation-index.md#v180-tagged-release) [Release preparation](../milestones/v1.8-network-intelligence.md#release-preparation)
 
+## v1.9 Agent Efficiency
+
+The owner authorized benchmarking and scoped grouped reads on `dev`. Measure the existing Code Mode workflow alongside individual and grouped reads. The proposed grouped write, consolidated approval and recovery contracts await a separate owner decision. [Development milestone](../milestones/v1.9-agent-efficiency.md) · [Proposed ADR-0022](../decisions/0022-agent-efficiency.md)
+
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
 The owner ran the hands-on check on `1.0.1rc1` and reported it passed ([Issue #3](https://github.com/jlopesmo/TDflowMCP/issues/3#issuecomment-7175371704)): OpenAI Codex selected, Connect Agent approved, the Codex chat in VS Code returned `tdflow_whoami`, TouchDesigner showed `Agent Connected — Ready` and `Codex 0.171.0`. Decided:

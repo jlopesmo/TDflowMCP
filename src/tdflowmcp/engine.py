@@ -233,6 +233,8 @@ class Engine:
             return self._deny(base, "INVALID_ARGS", "V1", "; ".join(errs[:5]), None)
         if in_script and tool.handler == "describe_network" and "compact" in args:
             return self._deny(base, "INVALID_ARGS", "V1", "Use compact inspection through a direct MCP call.", None)
+        if in_script and tool.resolver == "read_group":
+            return self._deny(base, "DENIED", "S5", "Use grouped inspection through a direct MCP call.", None)
         if tool.resolver == "none":
             return self._run_identity_tool(tool, agent, args, base, t0)
         if tool.resolver == "undo":
@@ -335,7 +337,13 @@ class Engine:
             return tool_error(failure.code, failure.message, audit_seq=oseq, **extra)
         if mutating:
             out.update(audit_seq=oseq, undo_label=label if reversible != "no" else None, reversible=reversible != "no")
-        if _scoped_network_read(tool, args):
+        img = out.pop("_image", None)               # Phase 4: image content, encoded here (handler thread)
+        r = tool_result(out)
+        if isinstance(img, dict) and img.get("bytes"):
+            import base64
+            r["content"].append({"type": "image", "data": base64.b64encode(img["bytes"]).decode("ascii"),
+                                 "mimeType": img.get("mimeType", "image/png")})
+        if _guarded_read(tool, args):
             diagram = tool.handler == "capture_network"
             current = self.identity.agent_for_token(token_id)
             if current is None or current.id != agent.id:
@@ -345,13 +353,7 @@ class Engine:
                 message = "All agents are suspended. No diagram was delivered." if diagram else "All agents are suspended."
                 return self._deny(base, "SUSPENDED", "K1", message, None)
             if self.policy.version(current) != plan["policy_version"]:
-                return self._deny(base, "PRECONDITION_CHANGED", "R0", _network_policy_changed(tool), None)
-        img = out.pop("_image", None)               # Phase 4: image content, encoded here (handler thread)
-        r = tool_result(out)
-        if isinstance(img, dict) and img.get("bytes"):
-            import base64
-            r["content"].append({"type": "image", "data": base64.b64encode(img["bytes"]).decode("ascii"),
-                                 "mimeType": img.get("mimeType", "image/png")})
+                return self._deny(base, "PRECONDITION_CHANGED", "R0", _read_policy_changed(tool), None)
         return r
 
     def draft_request(self, action, args, audit, main, authenticated):
@@ -379,15 +381,19 @@ class Engine:
     # ---- main-thread steps ---------------------------------------------------------------------
     def _plan(self, tool: Tool, args: dict, agent: Agent) -> dict:
         try:
-            res = self.adapter.resolve(tool, args)
+            res = self._resolve(tool, args, agent)
         except ToolFailure as f:
             # Never reveal what exists (or how it is shaped) outside the caller's scope: if the requested
             # paths are not permitted anyway, report the policy denial instead of the resolution error.
-            pv = self.policy.evaluate(agent, _requested_targets(tool, args, getattr(self.adapter, "path_facts", None)))
+            requested = _requested_targets(tool, args, getattr(self.adapter, "path_facts", None))
+            pv = self.policy.evaluate(agent, requested)
+            denial = {"targets": [[target.action, target.path] for target in requested]} if tool.resolver == "read_group" else {}
             if not pv.allow and pv.code == "DENIED":
-                return {"deny": {"code": pv.code, "rule": pv.rule_id, "reason": pv.reason, "target": pv.target,
-                                 "policy_version": pv.policy_version}}
-            return {"deny": {"code": f.code, "rule": "R0", "reason": f.message, "target": None}}
+                denial.update(code=pv.code, rule=pv.rule_id, reason=pv.reason, target=pv.target,
+                              policy_version=pv.policy_version)
+            else:
+                denial.update(code=f.code, rule="R0", reason=f.message, target=None)
+            return {"deny": denial}
         verdict = self.policy.evaluate(agent, res.targets)
         targets = [[t.action, t.path] for t in res.targets]
         failure = res.context.get("validation_failure")
@@ -482,6 +488,14 @@ class Engine:
         except AuditUnavailable:
             return tool_error("AUDIT_UNAVAILABLE", "The audit store is unavailable, so nothing was requested or executed.")
 
+    def _resolve(self, tool: Tool, args: dict, agent: Agent) -> Resolution:
+        if tool.resolver == "read_group":
+            targets = _requested_targets(tool, args, getattr(self.adapter, "path_facts", None))
+            verdict = self.policy.evaluate(agent, targets)
+            if not verdict.allow:
+                raise ToolFailure(verdict.code, verdict.reason, rule_id=verdict.rule_id)
+        return self.adapter.resolve(tool, args)
+
     def _execute(self, tool: Tool, args: dict, agent: Agent, token_id: str, plan: dict, label: str, snap_id) -> dict:
         # Kill switch and revocation are re-checked right before execution (race with the intent wait).
         if self.suspended():
@@ -489,7 +503,7 @@ class Engine:
         current = self.identity.agent_for_token(token_id)
         if current is None or current.id != agent.id:
             raise ToolFailure("DENIED", "The token was revoked; nothing was executed.")
-        res = self.adapter.resolve(tool, args)
+        res = self._resolve(tool, args, current)
         if [[t.action, t.path] for t in res.targets] != plan["targets"]:
             raise ToolFailure("PRECONDITION_CHANGED", "The project changed since the request was checked; "
                                                       "nothing was executed. Retry.")
@@ -524,8 +538,8 @@ class Engine:
         if plan.get("approved") and v.policy_version != plan["policy_version"]:
             raise ToolFailure("APPROVAL_POLICY_CHANGED", "Your permissions changed since the approval; nothing was "
                                                          "executed. Ask again.")
-        if _scoped_network_read(tool, args) and v.policy_version != plan["policy_version"]:
-            raise ToolFailure("PRECONDITION_CHANGED", _network_policy_changed(tool))
+        if _guarded_read(tool, args) and v.policy_version != plan["policy_version"]:
+            raise ToolFailure("PRECONDITION_CHANGED", _read_policy_changed(tool))
         if self.suspended():
             raise ToolFailure("SUSPENDED", "All agents are suspended; nothing was executed.")
         return self.adapter.execute(tool, args, res, label, lambda ts: self.policy.filter_readable(current, ts)[0])
@@ -1399,11 +1413,12 @@ NOT_COOKING = ("TouchDesigner is not running frames right now, so nothing was ex
                "(ask the user to restore it), or it is busy with a long operation. Then retry.")
 
 
-def _scoped_network_read(tool, args):
-    return tool.handler == "capture_network" or (tool.handler == "describe_network" and "compact" in args)
+def _guarded_read(tool, args):
+    return (tool.resolver == "read_group" or tool.handler == "capture_network"
+            or (tool.handler == "describe_network" and "compact" in args))
 
 
-def _network_policy_changed(tool):
+def _read_policy_changed(tool):
     return ("The read policy changed. Request a new diagram." if tool.handler == "capture_network"
             else "Read permissions changed. Inspect again.")
 
@@ -1451,6 +1466,8 @@ def _requested_targets(tool: Tool, args: dict, facts=None) -> List[Target]:
         pairs.append(("read", args["src"]))
     if tool.resolver == "compare_tops":
         pairs.extend(("read", args[side]) for side in ("left", "right"))
+    if tool.resolver == "read_group":
+        pairs.extend(("read", entry["path"]) for entry in args["reads"])
     out = []
     for action, path in pairs:
         prot, anc = facts(path) if facts else ("", "")

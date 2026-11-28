@@ -56,3 +56,5 @@ Skill 1.14 adds guidance for compact context, scoped search and passive dependen
 Skill 1.15 adds exact-path inspection for already known operators in dev2. [Dev2 milestone](../milestones/v1.8-network-intelligence.md#dev2-evaluation)
 
 Skill 1.16 and the shared Copy Agent Prompt document compact depth and page bounds, pagination and exact paths for known descendants. Empty results are insufficient to establish that a path is absent. [v1.8 release preparation](../milestones/v1.8-network-intelligence.md#release-preparation)
+
+Skill 1.17 describes how to request grouped identity and named-parameter reads in the v1.9 prototype. [Grouped reads](../architecture/tool-surface.md#grouped-reads)
