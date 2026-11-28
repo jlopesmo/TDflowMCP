@@ -29,6 +29,9 @@
     "tdflowmcp.controller": {
       "path": "src/tdflowmcp/controller.py"
     },
+    "tdflowmcp.grouped_mutation": {
+      "path": "src/tdflowmcp/grouped_mutation.py"
+    },
     "tdflowmcp.engine": {
       "path": "src/tdflowmcp/engine.py"
     },
@@ -787,6 +790,8 @@
     "tdflow_get_operator",
     "tdflow_get_parameters",
     "tdflow_read_group",
+    "tdflow_set_parameter_group",
+    "tdflow_undo_group",
     "tdflow_handoff_create",
     "tdflow_handoff_resume",
     "tdflow_lease_scope",

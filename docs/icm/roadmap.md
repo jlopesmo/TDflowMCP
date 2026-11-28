@@ -124,7 +124,7 @@ The owner accepted the residual risk for local evaluation, approved the Windows 
 
 ## v1.9 Agent Efficiency
 
-The owner authorized benchmarking and scoped grouped reads on `dev`. Measure the existing Code Mode workflow alongside individual and grouped reads. The proposed grouped write, consolidated approval and recovery contracts await a separate owner decision. [Development milestone](../milestones/v1.9-agent-efficiency.md) · [Proposed ADR-0022](../decisions/0022-agent-efficiency.md)
+The owner authorized benchmarking, scoped grouped reads and gated scalar mutation evaluation on `dev`. Compare individual calls, approved Code Mode and structured groups. Validate exact consolidated approval, per-step progress and grouped recovery in disposable projects before deciding whether to expand eligibility. [Development milestone](../milestones/v1.9-agent-efficiency.md) · [ADR-0022](../decisions/0022-agent-efficiency.md)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 

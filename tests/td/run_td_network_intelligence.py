@@ -59,7 +59,7 @@ def token_for(name, scope):
 
 @contextmanager
 def measure(token, methods=METHODS):
-    """Forward one disposable read-only token to the fixed loopback MCP address."""
+    """Forward one disposable token and only the listed tools to the fixed loopback MCP address."""
     calls = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -149,7 +149,7 @@ def live(work, data, candidate, label, explicit_bounds=False):
 
 
 def query_client(work, label, token, prompt, methods):
-    """Run an isolated real client with only the specified read methods and measure the MCP traffic."""
+    """Run an isolated real client with only the specified tools and measure the MCP traffic."""
     started = time.perf_counter()
     result, usage, api_ms = "", None, None
     with measure(token, methods) as (url, calls):

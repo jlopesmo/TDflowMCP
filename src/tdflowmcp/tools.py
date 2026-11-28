@@ -37,7 +37,7 @@ from tdflowmcp.policy import ACTIONS
 
 RESOLVERS = {"none", "project", "read_path", "read_children", "read_tree", "set_params", "create", "delete",
              "wire", "dat_text", "undo", "memory", "script", "copy", "promote", "discard", "save", "lease",
-             "custom_params", "compare_tops", "draft", "read_group"}
+             "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512, "pattern": r"^/[A-Za-z0-9_/]*$",
         "description": "Absolute operator path, e.g. /project1/geo1"}
 NAME = {"type": "string", "minLength": 1, "maxLength": 64, "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
@@ -195,6 +195,18 @@ def core_registry() -> Registry:
                 "expressions": {"type": "object", "maxProperties": 50,
                                 "additionalProperties": {"type": "string", "maxLength": 2000}}}, ["path"]),
            ("update", "execute?", "read?"), "set_params", "set_parameters", idempotent=True, reversible="td_undo"))
+    T(Tool("tdflow_set_parameter_group", "Set reviewed scalar parameters together",
+           "Disposable evaluation only. Update up to 12 distinct color or alpha controls on unwired Constant TOPs "
+           "marked tdflowgroup by the owner. Read and update grants and one exact dashboard approval are required. "
+           "Repeat the identical request after approval. The group stops at the first failed step.",
+           obj({"steps": {"type": "array", "minItems": 1, "maxItems": 12, "items": obj({
+               "path": PATH, "name": NAME, "value": {"type": "number", "minimum": 0, "maximum": 1}},
+               ["path", "name", "value"])}}, ["steps"]), ("read", "update"), "write_group", "set_parameter_group"))
+    T(Tool("tdflow_undo_group", "Undo reviewed scalar changes together",
+           "Restore the verified completed prefix of your parameter group, in reverse order, using its group audit "
+           "sequence. Current grants, operator state and exact native undo history must still match.",
+           obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["group_audit_seq"]), ("read", "update"), "undo_group", "undo_group"))
     custom_name = {"type": "string", "maxLength": 32, "pattern": r"^[A-Z][a-z0-9]*$"}
     short_text = {"type": "string", "minLength": 1, "maxLength": 64}
     choice = obj({"name": {"type": "string", "maxLength": 32, "pattern": r"^[a-z][a-z0-9_]*$"},

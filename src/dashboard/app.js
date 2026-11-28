@@ -284,14 +284,18 @@
       card.append(el("p", "Complete arguments, exactly as the server stored them (" + String(a.args || "").length +
         " characters, sha256 " + String(a.args_sha256).slice(0, 16) + "…). Read all of it:"));
       card.append(el("pre", a.args || "(no longer kept)"));
-      if (a.review) {
+      if (a.review && a.tool === "tdflow_set_parameter_group") {
+        card.append(el("p", "Ordered scalar changes in this disposable project"),
+          el("pre", JSON.stringify(a.review, null, 2)));
+      } else if (a.review) {
         const settings = el("details");
         settings.append(el("summary", "Current callback settings"), el("pre",
           JSON.stringify({ bypass: a.review.bypass, ...a.review.settings }, null, 2)));
         card.append(el("p", "Current active parameter · " + JSON.stringify(a.review.active)), settings);
         card.append(el("p", "Callback source"), el("pre", a.review.callback_source));
       } else if (a.review_invalid) {
-        card.append(el("p", "The callback preview could not be verified. Request a fresh approval."));
+        const reviewKind = a.tool === "tdflow_set_parameter_group" ? "scalar" : "callback";
+        card.append(el("p", "The " + reviewKind + " preview could not be verified. Request a fresh approval."));
       }
       if (a.note) card.append(el("p", "Your note: " + a.note));
       if (a.state === "pending") {

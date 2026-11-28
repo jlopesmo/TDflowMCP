@@ -102,3 +102,5 @@ Skill 1.15 adds exact-path inspection for known operators. Use the verified cata
 Skill 1.16 and Copy Agent Prompt give ready agents the compact inspection bounds and encourage exact paths for known descendants. Skill 1.16 also explains how to narrow a request after a work-limit refusal. The shared prompt covers Codex and other clients that use it without the installed Skill. [v1.8 release preparation](../milestones/v1.8-network-intelligence.md#release-preparation)
 
 Skill 1.17 describes the v1.9 grouped-read prototype for known operators, including the per-group and named-parameter limits. The tool schema gives the same bounds to clients that use MCP discovery. [Grouped reads](tool-surface.md#grouped-reads)
+
+Skill 1.18 adds owner-reviewed scalar groups and recovery for tools discovered in an explicitly enabled disposable TouchDesigner process. It directs agents to stop on an unknown outcome and use the exact group audit sequence for recovery. [Reviewed scalar groups](tool-surface.md#reviewed-scalar-groups)

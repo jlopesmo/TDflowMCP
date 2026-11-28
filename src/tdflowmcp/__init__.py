@@ -6,7 +6,7 @@ and the tool registry. Nothing here touches TouchDesigner; the component's TD ad
 (``src/td_adapter/``) drives it from the main thread.
 """
 
-__version__ = "1.9.0.dev1"
-PHASE = "1.9.0.dev1"
-SKILL_VERSION = "1.17"          # bundled Skills (src/skills), major = tool surface
-TOOL_SURFACE_VERSION = "1"   # additive tools include memory, script, network inspection, capabilities and grouped reads
+__version__ = "1.9.0.dev2"
+PHASE = "1.9.0.dev2"
+SKILL_VERSION = "1.18"          # bundled Skills (src/skills), major = tool surface
+TOOL_SURFACE_VERSION = "1"   # additive tools include memory, script, network inspection, capabilities and groups

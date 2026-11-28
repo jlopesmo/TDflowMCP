@@ -43,7 +43,7 @@ class Sample:
         self.calls.append({"name": name, "status": status, "bytes": len(raw.get("body", b"")), "ms": raw["ms"]})
         return dict(result.get("structuredContent", {}), _isError=result.get("isError"))
 
-    def run(self, workflow, *, script=False):
+    def run(self, workflow, *, script=False, duration_tool=None):
         started = time.perf_counter()
         result = workflow(self)
         elapsed = (time.perf_counter() - started) * 1000
@@ -52,7 +52,8 @@ class Sample:
             raise RuntimeError("The benchmark exceeded its audit evidence window")
         events = audit["events"]
         outcomes = [event for event in events if event["kind"] == "outcome"]
-        durations = [event["duration_ms"] for event in outcomes if (not script or event["tool"] == SCRIPT)
+        outer = SCRIPT if script else duration_tool
+        durations = [event["duration_ms"] for event in outcomes if (outer is None or event["tool"] == outer)
                      and isinstance(event.get("duration_ms"), (int, float))]
         return result, {"calls": len(self.calls), "response_bytes": sum(call["bytes"] for call in self.calls),
                         "rpc_ms": round(sum(call["ms"] for call in self.calls), 2),

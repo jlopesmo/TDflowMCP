@@ -20,6 +20,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import secrets
 import socket
 import sys
@@ -114,7 +115,14 @@ class TDflowMCPExt:
         self._store_started = 0.0
         self._store_noted = False
         self.registry = tools.core_registry()
-        self.active_tools = tuple(self.manifest.get("active_tools", ()))
+        # The process owner names exact targets before opening a disposable project.
+        group_paths = os.environ.get("TDFLOW_GROUP_EVALUATION", "").split(",")
+        self._group_paths = tuple(group_paths) if (self.td_build == "2025.32440" and sys.platform == "win32"
+                                                  and 1 <= len(group_paths) <= 12
+                                                  and all(re.fullmatch(r"/project1(?:/[A-Za-z0-9_]+)+", path)
+                                                          for path in group_paths)) else ()
+        self.active_tools = tuple(name for name in self.manifest.get("active_tools", ())
+                                  if self._group_paths or name not in ("tdflow_set_parameter_group", "tdflow_undo_group"))
         self.mcp_on = False
         self._mcp_wanted = False
         self._enabling = False
@@ -433,7 +441,8 @@ class TDflowMCPExt:
             self.engine = None
             return
         pol.approvals = True                     # Phase 2B: the dashboard is the approval surface
-        self.tdops = self._m.tdops.TDAdapter(self.ownerComp, lambda: pol.root, lambda: None)
+        self.tdops = self._m.tdops.TDAdapter(self.ownerComp, lambda: pol.root, lambda: None,
+                                            self._group_paths, self.manifest)
         self.engine = self._m.engine.Engine(self.store, self.identity, pol, self.registry, self.tdops,
                                             self.active_tools, lambda: self.suspended,
                                             on_audit_failure=self._flag_audit_failure)

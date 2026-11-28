@@ -64,9 +64,19 @@ Use `parameters: [{"path": "/project1/fx/level1", "names": ["opacity"]}]` for se
 
 The v1.9 development prototype adds `tdflow_read_group` for known operators. Send `{"reads": [{"path": "/project1/fx"}, {"path": "/project1/fx/level1", "names": ["opacity"]}]}` in a direct MCP call. A group contains 1–12 reads. Without `names`, an entry returns `path`, `type` and `family`. With 1–8 exact names it returns `path` and the existing parameter metadata in `parameters`. Results and matching parameter names follow request order. Repeated names within one entry collapse, and missing names are omitted.
 
-The request checks every target. A denied or missing operator, a changed target or policy, or a work or size limit withholds the entire result. Use individual tools for detailed topology, connectors, diagnostic text or parameter pages. [Proposed ADR-0022](../decisions/0022-agent-efficiency.md)
+The request checks every target. A denied or missing operator, a changed target or policy, or a work or size limit withholds the entire result. Use individual tools for detailed topology, connectors, diagnostic text or parameter pages. [ADR-0022](../decisions/0022-agent-efficiency.md)
 
 For expression, bind and export modes, parameter rows contain stored state and `value: null`. The grouped read leaves evaluation to TouchDesigner. The 32 KiB cap applies to row data before MCP wraps it in text and structured content.
+
+### Reviewed scalar groups
+
+For a separate disposable TouchDesigner 2025.32440 process on Windows, set `TDFLOW_GROUP_EVALUATION` to a comma-separated list of up to 12 exact paths below `/project1`, such as `/project1/fx/palette1,/project1/fx/palette2`. Add the `tdflowgroup` tag to each unwired Constant TOP before enabling MCP. The server enrolls the exact operator identity. The grouped tools are absent from ordinary launches.
+
+Use a fresh disposable project with a plain project root, Base COMPs, Constant TOPs and Null TOPs. The server checks up to 64 project operators, rejects extra root networks and checks the stock local and packaged-component footprints. Harmless constant root layout settings and empty root panel targets can differ from defaults. The full group needs room in the 50-entry native history.
+
+Send `tdflow_set_parameter_group` a direct `steps` array with 1–12 distinct `{"path": "/project1/fx/palette1", "name": "colorr", "value": 0.25}` entries. Eligible controls are built-in `colorr`, `colorg`, `colorb` and `alpha` in constant mode. Values must be finite and between 0 and 1. Read and named update grants are required on each target. The owner sees the ordered before and after values on the approval dashboard. Repeat the identical request after approval.
+
+The result reports `status`, `group_audit_seq`, `completed_audit_sequences`, `failed_step` (one-based), `error_code` and the number of remaining steps. A group stops at the first failure. Refer to the write's `group_audit_seq` for `tdflow_undo_group` when the write completed or has a known completed prefix. Recovery checks the runtime, native history, current grants and exact scalar state before restoring any value. If recovery stops with a known result, it lists `unrestored_edit_sequences` and can resume the verified remainder using the original write sequence. Unknown outcomes suspend agents and require owner inspection. [ADR-0022](../decisions/0022-agent-efficiency.md)
 
 **Experiments and save (Phase 3 increment 2, implemented; [record](../research/2026-11-23-phase-3-experiments.md)):**
 

@@ -152,7 +152,7 @@ class ProtocolTests(unittest.TestCase):
 
 class RegistryTests(unittest.TestCase):
     def test_registered_tools_with_classification(self):
-        self.assertEqual(len(ALL), 41)
+        self.assertEqual(len(ALL), 43)
         reg = core_registry()
         for t in reg.all():
             d = t.describe()
