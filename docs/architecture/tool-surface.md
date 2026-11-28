@@ -78,6 +78,8 @@ Send `tdflow_set_parameter_group` a direct `steps` array with 1–12 distinct `{
 
 The result reports `status`, `group_audit_seq`, `completed_audit_sequences`, `failed_step` (one-based), `error_code` and the number of remaining steps. A group stops at the first failure. Refer to the write's `group_audit_seq` for `tdflow_undo_group` when the write completed or has a known completed prefix. Recovery checks the runtime, native history, current grants and exact scalar state before restoring any value. If recovery stops with a known result, it lists `unrestored_edit_sequences` and can resume the verified remainder using the original write sequence. Unknown outcomes suspend agents and require owner inspection. [ADR-0022](../decisions/0022-agent-efficiency.md)
 
+Planning checks a cooperative 75 ms budget. Each write or recovery group stops starting new native steps after its six-second dispatch budget. `GROUP_LIMIT` reports a budget stop. Work already inside a native call may finish after either budget.
+
 **Experiments and save (Phase 3 increment 2, implemented; [record](../research/2026-11-23-phase-3-experiments.md)):**
 
 | Tool | Classification | Purpose |

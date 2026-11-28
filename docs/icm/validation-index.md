@@ -727,6 +727,15 @@ Standalone and bundled Windows Python both passed **651** tests, with four and t
 
 The native run verified real named undo blocks, non-binary fractions, owner previews, refusal of unmarked and wired targets, refusal of a graph with an ambient callback or a dynamic dependent, scoped observer and lease denials, stale approval, interleaved edits and grouped recovery of the known completed prefix. The crash fixture terminated its own disposable process after a native change was verified and before its child outcome was durable. The reopened project verified the audit chain, found one matching parent intent and one child intent, and refused both grouped execution and recovery without replay. Separate real Claude Code and Codex runs each completed one request for exact approval, the approved group, a readback, grouped restoration and a final readback. Both reported the exact two changed and two restored values. [ADR-0022](../decisions/0022-agent-efficiency.md)
 
+The reviewed component passed **139/139** checks in `run_td_grouped_mutation.py --candidate --live-clients --crash`. It rejected an observer in the project, beside the project, under `/local` and inside the installed component. It also rejected a change to the stock local callback text. All checks used separate, disposable processes on Windows with TouchDesigner 2025.32440.
+
+| Real client | Review request elapsed | Four-call apply, verify, undo and verify | Response bytes for those four calls | MCP wall time | Outer server audit time |
+|---|---:|---:|---:|---:|---:|
+| Claude Code | 12.28 s | 18.58 s | 3,142 | 541.51 ms | 314 ms |
+| Codex | 6.79 s | 13.95 s | 2,682 | 540.29 ms | 313 ms |
+
+Claude Code reported 15.107 seconds of provider API time for the four-call session. Codex telemetry did not isolate provider time. These are single-client samples with exact readbacks of both edited values and both restored values. The fixture's owner approval was between the two client sessions.
+
 Independent Claude Code and Codex reviewed the development patch and the undo outcome classification with input SHA-256 `0e7388820713fa1f759876acbb07926d93e4e6c29663da33fc344c55a803b083`. The security review found no actionable high or medium issue within the disposable-process trust boundary. Code review retained two availability limitations. Post-dispatch rejection without positive rollback evidence remains uncertain, even when a rejected operation may have made no change. A known pre-dispatch cancellation remains separately recorded. Unresolved group records intentionally quarantine that ledger for subsequent group requests. The owner inspects the evidence and uses a fresh disposable fixture for further grouping. An owner reconciliation workflow remains a separate decision for any broader rollout.
 
 ### Matched scalar measurements
@@ -735,8 +744,28 @@ The fixture replays identical sets of 4, 8 or 12 fields on 1, 2 or 3 unwired Con
 
 | Scalars | v1.8.0 individual | dev2 individual | dev2 approved Code Mode | dev2 reviewed group |
 |---:|---|---|---|---|
-| 4 | 4 / 2,044 / 155 / 346.73 / 348.61 | 4 / 2,044 / 209 / 399.39 / 399.73 | 2 / 2,995 / 383 / 498.85 / 631.67 | 2 / 1,884 / 233 / 400.38 / 498.94 |
-| 8 | 8 / 4,096 / 324 / 715.74 / 716.63 | 8 / 4,096 / 324 / 711.94 / 712.61 | 2 / 3,673 / 649 / 767.88 / 867.55 | 2 / 1,922 / 432 / 598.28 / 699.37 |
-| 12 | 12 / 6,144 / 504 / 1,049.24 / 1,050.76 | 12 / 6,192 / 443 / 998.53 / 999.55 | 2 / 4,401 / 899 / 1,016.49 / 1,165.89 | 2 / 1,984 / 632 / 833.11 / 932.87 |
+| 4 | 4 / 2,044 / 155 / 346.73 / 348.61 | 4 / 2,048 / 123 / 316.74 / 317.04 | 2 / 2,995 / 335 / 447.86 / 533.28 | 2 / 1,886 / 182 / 364.41 / 465.78 |
+| 8 | 8 / 4,096 / 324 / 715.74 / 716.63 | 8 / 4,128 / 231 / 419.16 / 419.85 | 2 / 3,673 / 417 / 515.96 / 632.57 | 2 / 1,940 / 285 / 390.63 / 509.12 |
+| 12 | 12 / 6,144 / 504 / 1,049.24 / 1,050.76 | 12 / 6,192 / 387 / 798.73 / 799.63 | 2 / 4,401 / 848 / 949.01 / 1,033.32 | 2 / 1,984 / 599 / 749.79 / 866.37 |
 
-Each scalar group and each Code Mode script needed one owner approval. Individual constants needed zero. Grouped recovery took one call compared with 4, 8 or 12 individual inverses. Its MCP wall times were 367.64, 801.27 and 1,815.44 ms, compared with 366.11, 949.10 and 1,880.61 ms for the dev2 individual inverses. Every grouped write and recovery retained distinct audited effects. Grouping reduced round trips and response size. Its runtime benefit varied with group size and review overhead.
+Existing `tdflow_set_parameters` also accepts multiple fields on an operator. In the 12-field, three-operator case, that path took **3 calls**, **2,511 bytes**, **248.90 ms** of MCP wall time and **249.13 ms** total for writes. Code Mode using one call per operator inside the script took **2 outer calls**, **2,842 bytes**, **399.19 ms** of MCP wall time and **516.80 ms** total. The reviewed group took **2 outer calls**, **1,984 bytes**, **749.79 ms** of MCP wall time and **866.37 ms** total. The per-operator alternative had the lowest elapsed time and only three write audit outcomes. The reviewed group had 13 outcomes, including the parent and all 12 scalar effects. Both reviewed modes used one owner decision. The ordinary constant setter used zero.
+
+Grouped recovery used one call for all three sizes. In the 12-field case it took **573 bytes** and **1,832.67 ms** of MCP wall time. Individual inverses took **12 calls**, **4,008 bytes** and **1,514.29 ms**. Inverses for the per-operator alternative took **3 calls**, **1,002 bytes** and **482.76 ms**. The group provides a single reviewed request and a coordinated inverse with exact per-scalar evidence. For fields on a few operators where the current permission contract suffices, existing per-operator calls were faster in the fixture.
+
+### Packaged compatibility
+
+The verified local development artifact is `build/v1.9.0-dev2/TDflowMCP.tox`. All final suites used its exact SHA-256 on Windows with TouchDesigner 2025.32440. The serial run replaced an exploratory run in which probes overlapped the isolation checks and the component was superseded by a newer build.
+
+| Suite | Native checks | Harness checks |
+|---|---:|---:|
+| MCP and single-operation compatibility | 103/103 | 298/298 |
+| Component creation, configuration and wiring | 35/35 | 187/187 |
+| Audit durability and restart | 49/49 | 105/105 |
+| Setup Assistant | 59/59 | 71/71 |
+| Project memory | 54/54 | 182/182 |
+
+Offline Script drafting passed **106/106** checks, including real clients, and the scalar evaluation passed **139/139**. The component suite exercised individual topology operations for the later grouped-topology assessment. Its findings are recorded in the milestone. [Topology eligibility assessment](../milestones/v1.9-agent-efficiency.md#topology-eligibility-assessment)
+
+### Implementation CI
+
+GitHub CI #194 passed on Windows and Ubuntu for `f74af04efef4d702fc47d445abd7e8b3f9a51eea`. Both jobs ran the source, ICM and secret checks on that exact commit. The committed component plan matched the tested binary's source digest. [Dev CI #194](https://github.com/jlopesmo/TDflowMCP/actions/runs/46183922945)
