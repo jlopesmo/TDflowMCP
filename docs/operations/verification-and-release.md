@@ -61,4 +61,6 @@ Both backfills passed on GitHub-hosted Windows and Ubuntu runners. The validatio
 
 **v1.8.0 compatibility exception (owner, 2026-11-28).** The owner approved Windows with **TouchDesigner 2025.32440** and waived the latest-build runtime test for v1.8.0 only. The owner authorized merging PR #30 and tagging, building, validating and publishing v1.8.0 after the remaining gates. Windows and Ubuntu source CI and hosted download verification passed. [Tagged receipts](../icm/validation-index.md#v180-tagged-release) · [Release PR #30](https://github.com/jlopesmo/TDflowMCP/pull/30) · [Release preparation](../milestones/v1.8-network-intelligence.md#release-preparation)
 
+**v1.9.0 compatibility exception (owner, 2026-11-28).** The owner approved Windows with TouchDesigner **2025.32440** and waived the newer-build test for v1.9.0 only. The owner accepted ADR-0022 for the frozen scope and authorized PR #32 promotion, annotated tagging, clean tagged-source packaging, full acceptance and publication. Hosted download verification remains part of the release gate. [ADR-0022](../decisions/0022-agent-efficiency.md#release-acceptance-request) · [PR #32](https://github.com/jlopesmo/TDflowMCP/pull/32)
+
 **Never:** release from `dev`, release an untested `.tox`, or claim compatibility with a TD build that was not tested.

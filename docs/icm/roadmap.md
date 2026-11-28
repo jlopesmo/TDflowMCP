@@ -128,11 +128,11 @@ The owner authorized benchmarking, scoped grouped reads and gated scalar mutatio
 
 The dev2 evaluation covers reviewed scalar groups and single-operation topology recovery. The owner approved the dev3 bounded grouped topology pilot for disposable evaluation from `c544ba9`. Start with the TOP chain and expand only to stock recipes verified on the supported build. Grouped executable effects need a separate owner decision. A broader rollout also needs a decision on the cooperative native deadline, in-flight response delivery and owner reconciliation of an unresolved group journal. [Dev2 evidence](validation-index.md#v190dev2-completion) · [Topology pilot](../milestones/v1.9-agent-efficiency.md#dev3-topology-pilot)
 
-The v1.9.0 release candidate freezes dev3 at `79c81e3`. The release decision covers ADR-0022 acceptance, compatibility scope and promotion authorization. [Release preparation](../milestones/v1.9-agent-efficiency.md#release-preparation)
+The v1.9.0 release candidate freezes dev3 at `79c81e3`. On 2026-11-28 the owner accepted ADR-0022 for the frozen scope, approved the v1.9.0-only Windows TouchDesigner 2025.32440 waiver and authorized promotion and the release gates. [Release preparation](../milestones/v1.9-agent-efficiency.md#release-preparation)
 
-## v1.10 Creative Workflows proposal
+## v1.10 Creative Workflows
 
-Propose starting with reusable stock component templates, then previewed automatic organization, bounded procedural building patterns and improved component interfaces. Start GLSL as a source-only research track. Implementation and any executable-effect evaluation need separate decisions. [Proposal and acceptance criteria](../milestones/v1.10-creative-workflows.md)
+The owner approved the first increment on 2026-11-28, to begin after hosted v1.9.0 download verification. Develop two reusable stock recipes with versioning, exact preview, construction, verification, recovery and benchmark evidence. Organization, procedural patterns, interfaces and GLSL remain separate proposed increments. [Milestone and acceptance criteria](../milestones/v1.10-creative-workflows.md)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 

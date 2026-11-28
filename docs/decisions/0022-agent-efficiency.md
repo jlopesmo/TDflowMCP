@@ -1,6 +1,6 @@
 # ADR-0022 — Grouped reads and reviewed operation plans
 
-**Status:** Conditionally Accepted for gated development and disposable evaluation by the owner on 2026-11-28. The owner approved the bounded topology pilot for v1.9.0.dev3 from `c544ba9` on that date. Executable effects and release require separate decisions. [Milestone](../milestones/v1.9-agent-efficiency.md)
+**Status:** Accepted by the owner on 2026-11-28 for the frozen v1.9.0 scope and the residual risks below. This covers ordinary scoped grouped reads and the existing disposable scalar, topology and grouped recovery gates. [Milestone](../milestones/v1.9-agent-efficiency.md)
 
 ## Context
 
@@ -35,7 +35,7 @@ The implementation starts with built-in constant-mode `colorr`, `colorg`, `color
 
 Groups share the single-operation undo lock. Native dispatches use separate named undo blocks so TD never holds one across asynchronous audit work. Each grouped child uses a unique audit-sequence label, verified against the expected top and complete bounded visible history. A known partial prefix can be recovered in one direct call. A retry after a known partial recovery uses the exact write sequence and skips inverses with verified durable outcomes. Ordinary undo still handles ordinary edits. A lost outcome suspends the running engine. Later grouped requests reject an unresolved parent or child in the durable journal. Use a fresh disposable fixture after owner inspection of an unresolved group. [Derivative Undo Class](https://docs.derivative.ca/Undo_Class)
 
-The implementation checks a cooperative deadline during native planning and before each mutation or inverse. A native call that is already executing can run past the deadline. Authorization changes after the final dispatch check can arrive while a previously authorized native step is running. The handler rechecks authorization before returning a compact progress receipt, and revocation can arrive while the transport is writing it. These limits remain open for any later release decision.
+The implementation checks a cooperative deadline during native planning and before each mutation or inverse. A native call that is already executing can run past the deadline. Authorization changes after the final dispatch check can arrive while a previously authorized native step is running. The handler rechecks authorization before returning a compact progress receipt, and revocation can arrive while the transport is writing it. Revisit these limits before expanding scope.
 
 ## Bounded grouped topology pilot
 
@@ -45,7 +45,7 @@ The topology snapshot verifies type, identity, approved parameter state and both
 
 ## Release acceptance request
 
-**Decision pending.** The owner froze the v1.9.0 feature scope at `79c81e3`. The candidate keeps scoped grouped reads in ordinary sessions and confines grouped scalar and topology writes and their grouped inverses to the existing disposable Windows 2025.32440 gates. The proposed final acceptance covers that contract and the following residuals. The existing development approval remains in effect during release review.
+**Decision accepted on 2026-11-28.** The owner froze the v1.9.0 feature scope at `79c81e3` and accepted the ordinary scoped read contract, the existing disposable Windows 2025.32440 write and recovery gates, and the following residuals.
 
 | Residual | Boundary and owner handling |
 |---|---|
@@ -53,4 +53,4 @@ The topology snapshot verifies type, identity, approved parameter state and both
 | HTTP response delivery | The handler rechecks identity, policy, suspension and runtime before sending headers for guarded successes. It holds no authorization lock during socket I/O. A later change can race with an in-flight response. Withholding delivery does not change the durable execution outcome. |
 | Owner recovery and scope | Recover a known prefix through the exact group audit sequence and current native state. A lost or uncertain outcome requires owner inspection and a fresh disposable fixture for further evaluation. Production enrollment, additional recipes and grouped executable effects require separate approval and evidence. |
 
-Final release approval also needs a decision on the release procedure's newer-build verification gate, plus explicit authorization for merge, annotated tag and publication. [Release candidate evidence](../icm/validation-index.md#v190-release-candidate) · [Release procedure](../operations/verification-and-release.md#4-release-proposed)
+The owner approved the v1.9.0-only Windows TouchDesigner 2025.32440 verification waiver and authorized promotion of PR #32, the annotated tag, clean tagged-source packaging, full acceptance, publication and hosted download verification. [Release candidate evidence](../icm/validation-index.md#v190-release-candidate) · [Release procedure](../operations/verification-and-release.md#4-release-proposed)

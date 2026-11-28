@@ -848,3 +848,5 @@ The native copied-prompt assertion verified the grouped-read and disposable-writ
 Offline draft acceptance with real clients passed **106/106**, network diagrams **43/43**, diagnostics **58/58**, and native visual checks **16/16** with window screenshots.
 
 Scalar groups with crash recovery passed **137/137**. The grouped-read and existing workflow comparison with real Claude Code and Codex passed **74/74**. The 15 packaged suites passed in serial disposable projects on the single candidate digest. The original and revised archives contain the same tested native bytes.
+
+Windows and Ubuntu passed source CI for the verified release-preparation head `3d7f8223613a57cab6526f504c23edadc2f3d05c`. [PR CI #201](https://github.com/jlopesmo/TDflowMCP/actions/runs/46202744745)

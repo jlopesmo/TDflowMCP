@@ -1,6 +1,6 @@
 # TDflowMCP v1.9.0 release notes
 
-**Status** · Prepared for owner review. The feature scope is frozen at the verified `1.9.0.dev3` implementation.
+**Status** · Approved for evaluation release by the owner on 2026-11-28. The feature scope is frozen at the verified `1.9.0.dev3` implementation.
 
 ## Grouped operations
 
