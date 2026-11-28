@@ -128,6 +128,12 @@ The owner authorized benchmarking, scoped grouped reads and gated scalar mutatio
 
 The dev2 evaluation covers reviewed scalar groups and single-operation topology recovery. The owner approved the dev3 bounded grouped topology pilot for disposable evaluation from `c544ba9`. Start with the TOP chain and expand only to stock recipes verified on the supported build. Grouped executable effects need a separate owner decision. A broader rollout also needs a decision on the cooperative native deadline, in-flight response delivery and owner reconciliation of an unresolved group journal. [Dev2 evidence](validation-index.md#v190dev2-completion) · [Topology pilot](../milestones/v1.9-agent-efficiency.md#dev3-topology-pilot)
 
+The v1.9.0 release candidate freezes dev3 at `79c81e3`. The release decision covers ADR-0022 acceptance, compatibility scope and promotion authorization. [Release preparation](../milestones/v1.9-agent-efficiency.md#release-preparation)
+
+## v1.10 Creative Workflows proposal
+
+Propose starting with reusable stock component templates, then previewed automatic organization, bounded procedural building patterns and improved component interfaces. Start GLSL as a source-only research track. Implementation and any executable-effect evaluation need separate decisions. [Proposal and acceptance criteria](../milestones/v1.10-creative-workflows.md)
+
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
 The owner ran the hands-on check on `1.0.1rc1` and reported it passed ([Issue #3](https://github.com/jlopesmo/TDflowMCP/issues/3#issuecomment-7175371704)): OpenAI Codex selected, Connect Agent approved, the Codex chat in VS Code returned `tdflow_whoami`, TouchDesigner showed `Agent Connected — Ready` and `Codex 0.171.0`. Decided:

@@ -815,3 +815,9 @@ The exact final package also passed serial Windows TouchDesigner 2025.32440 capa
 | Native Codex | 55/55 | 68/68 |
 
 Offline drafts with real clients passed **106/106**, network diagrams **43/43**, diagnostics **58/58**, and native visual acceptance **16/16** with window screenshots. Scalar groups with crash recovery passed **137/137**. Grouped reads and the existing workflow comparison with both live clients passed **74/74**. All 15 packaged suites used the final binary in serial disposable projects.
+
+### v1.9.0 release candidate
+
+`79c81e3` is the feature freeze. Release checks repeat the ordinary and opted-in disposable workflows on an independently built candidate from clean source. Compatibility evidence will identify the tested TouchDesigner build and the exact binary digest. [Release preparation](../milestones/v1.9-agent-efficiency.md#release-preparation)
+
+GitHub CI #197 passed documentation, secret scan and unit tests on Windows and Ubuntu for the exact frozen dev3 commit `79c81e3216a58ff4c2a3018ad46a0c09f5e53c8f` after it was pushed to `origin/dev`. [Dev CI #197](https://github.com/jlopesmo/TDflowMCP/actions/runs/46200721030)

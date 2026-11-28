@@ -62,3 +62,5 @@ Skill 1.17 describes how to request grouped identity and named-parameter reads i
 Skill 1.18 describes exact owner approval, reported progress and audit-sequence recovery in the gated scalar evaluation. [Reviewed scalar groups](../architecture/tool-surface.md#reviewed-scalar-groups)
 
 Skill 1.19 includes the bounded topology pilot and guides agents toward individual calls, reviewed groups or approved Code Mode based on the workload and measured costs. [Dev3 workflow selection](../architecture/agent-integration.md#dev3-workflow-selection)
+
+The v1.9 release candidate adds the same scope distinction to Copy Agent Prompt for agents that have yet to install the Skill. [Grouped operations setup](../operations/install.md#grouped-operations-in-v19)

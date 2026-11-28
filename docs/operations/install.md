@@ -5,7 +5,7 @@ through MCP. It works within the permissions you grant and keeps a tamper-eviden
 computer (127.0.0.1). It never installs software, and it changes your agent's configuration only after you approve
 the exact change in TouchDesigner.
 
-**Version 1.6.0, provided for evaluation.** The verified runtime is **Windows** with TouchDesigner **2025.32440**.
+**Version 1.9.0, provided for evaluation.** The verified runtime is **Windows** with TouchDesigner **2025.32440**.
 Newer TouchDesigner builds and macOS are not verified. Try it first in a copy of a project, or in one you can afford
 to experiment with. The repository has no open-source license yet: you may download and evaluate the component, but
 that does not grant rights to redistribute, modify or commercially reuse it.
@@ -28,8 +28,8 @@ Choose the `TDflowMCP-vX.Y.Z.tox` asset when available. Compare its SHA-256 with
 `SHA256SUMS-versioned` for v1.0.0 and v1.0.1 aliases. `TDflowMCP.json` records the same hash for both filenames.
 The compatibility download `TDflowMCP.tox` is listed in `SHA256SUMS`.
 
-- PowerShell, using the versioned filename. `Get-FileHash .\TDflowMCP-v1.6.0.tox -Algorithm SHA256`
-- macOS / Linux, to check the file. `shasum -a 256 TDflowMCP-v1.6.0.tox`
+- PowerShell, using the versioned filename. `Get-FileHash .\TDflowMCP-v1.9.0.tox -Algorithm SHA256`
+- macOS / Linux, to check the file. `shasum -a 256 TDflowMCP-v1.9.0.tox`
 
 ## 2. Add the component
 1. Save your project first (TDflowMCP keeps its data next to the saved `.toe`).
@@ -82,6 +82,17 @@ On the **TDflowMCP** page:
 
 There is no token to copy and nothing to type: Claude Code and Codex fetch the credential for this project by
 themselves.
+
+### Grouped operations in v1.9
+
+In an ordinary session, the agent can use `tdflow_read_group` for up to 12 known readable operator paths. Each entry can request up to eight named parameters. Use individual reads for connector details or large results. Grouped writes and grouped undo are available only in separate, owner-enrolled disposable processes. Use ordinary editing tools for day-to-day projects.
+
+For a disposable evaluation, choose one workflow below. Set its environment variable in a fresh PowerShell window **before** launching TouchDesigner 2025.32440 from that window. Use a blank project and apply the indicated tag before enabling MCP. For example, launch a topology test with `$env:TDFLOW_TOPOLOGY_EVALUATION = '/project1/fx'` followed by `& 'C:\Program Files\Derivative\TouchDesigner.2025.32440\bin\TouchDesigner.exe'`.
+
+- **Scalar updates.** Before enabling MCP, tag unwired Constant TOPs `tdflowgroup`. Set `TDFLOW_GROUP_EVALUATION` in the launching terminal to the comma-separated exact paths, such as `/project1/fx/palette1,/project1/fx/palette2`. Grant read and named update on those paths. The pilot supports constant color and alpha controls.
+- **Topology.** Before enabling MCP, tag an empty Base COMP directly under `/project1` with `tdflowtopology`. Set `TDFLOW_TOPOLOGY_EVALUATION` to its exact path, such as `/project1/fx`. Grant the agent read, create, update and the required inverse delete access within that test scope. The pilot builds new stock operators with exact connector indexes. It accepts up to six nodes and 12 total operations. DAT and COMP recipes are creation-only.
+
+Start with a plain project using the stock system and component callbacks and a small user graph. When the agent submits the write plan, review its exact targets, values and steps in TouchDesigner, then have the agent repeat that request. Keep the original `group_audit_seq` for grouped undo. If a result is uncertain or delivery is withheld, inspect the owner audit log and the native state before asking the agent to repeat an edit. Close the disposable process and its launching terminal when finished.
 
 **If Codex does not connect.**
 - *Installed Agents* says `Codex (too old)`: the Codex VS Code extension is older than 26.1117. Update it, then pulse

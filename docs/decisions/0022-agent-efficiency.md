@@ -42,3 +42,15 @@ The implementation checks a cooperative deadline during native planning and befo
 The dev3 evaluation starts with one owner-enrolled empty Base COMP in a disposable Windows TouchDesigner 2025.32440 process. The exact review binds its live identity, the ordered canonical paths and types, the before and after values for built-in constants, the exact empty port destinations, the runtime, current authority and native undo history. The plan creates its own nodes, then configures constants, then wires upstream sources to new sinks. Apply ordinary create, named update and wire policy to each effect and require the inverse grants before the plan can run. Keep Script operators, DAT wiring and editable or unverified executable effects outside the plan. Permit additional stock recipes only with native evidence.
 
 The topology snapshot verifies type, identity, approved parameter state and both sides of every indexed wire inside the enrolled network. Stop at the first failed operation and keep the completed prefix. Recovery preflights every remaining inverse, confirms the current topology and native history, and verifies each inverse in reverse order. An uncertain result follows the same durable quarantine as scalar groups. The approval covers construction inside the enrolled network and excludes replacing owner nodes, connections or inputs.
+
+## Release acceptance request
+
+**Decision pending.** The owner froze the v1.9.0 feature scope at `79c81e3`. The candidate keeps scoped grouped reads in ordinary sessions and confines grouped scalar and topology writes and their grouped inverses to the existing disposable Windows 2025.32440 gates. The proposed final acceptance covers that contract and the following residuals. The existing development approval remains in effect during release review.
+
+| Residual | Boundary and owner handling |
+|---|---|
+| Native planning and dispatch | Deadlines are cooperative. The main thread can finish native work it already claimed after the handler's deadline, revocation or suspension. Stop subsequent work at a checkpoint. An unverified outcome triggers quarantine and requires audit and project inspection. |
+| HTTP response delivery | The handler rechecks identity, policy, suspension and runtime before sending headers for guarded successes. It holds no authorization lock during socket I/O. A later change can race with an in-flight response. Withholding delivery does not change the durable execution outcome. |
+| Owner recovery and scope | Recover a known prefix through the exact group audit sequence and current native state. A lost or uncertain outcome requires owner inspection and a fresh disposable fixture for further evaluation. Production enrollment, additional recipes and grouped executable effects require separate approval and evidence. |
+
+Final release approval also needs a decision on the release procedure's newer-build verification gate, plus explicit authorization for merge, annotated tag and publication. [Release candidate evidence](../icm/validation-index.md#v190-release-candidate) · [Release procedure](../operations/verification-and-release.md#4-release-proposed)

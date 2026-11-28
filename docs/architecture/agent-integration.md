@@ -107,3 +107,5 @@ Skill 1.18 adds owner-reviewed scalar groups and recovery for tools discovered i
 ## Dev3 workflow selection
 
 Skill 1.19 describes when to use individual calls, reviewed groups or approved Code Mode. Prefer one ordinary setter per operator for permitted constants when immediate edit time matters. Use a supported topology group when the owner wants one review and verified recovery for the whole plan. Code Mode fits bounded control flow and retains separate audited inverses for its child calls. [v1.9 milestone](../milestones/v1.9-agent-efficiency.md)
+
+The v1.9 release candidate's Copy Agent Prompt also distinguishes scoped grouped reads from disposable grouped writes and undo. It asks the agent to respect tool discovery, confirm the fixture with the owner and wait for exact plan approval. The installation guide describes the two separate launch opt-ins. [Grouped operations setup](../operations/install.md#grouped-operations-in-v19)

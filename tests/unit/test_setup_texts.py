@@ -165,7 +165,8 @@ class AgentPromptTests(unittest.TestCase):
         self.assertIn("`tdflow_whoami`", cx)
         for prompt in (text, cx):
             for guidance in ("`depth` 1–4", "`limit` 1–80", "`next_offset`", "`compact.paths`",
-                             "An omitted path gives no evidence about existence"):
+                             "An omitted path gives no evidence about existence", "`tdflow_read_group`",
+                             "owner-enrolled disposable evaluation only", "approval of the complete write plan"):
                 self.assertIn(guidance, prompt)
         talked = tellagent.agent_prompt("connected", client="Cursor", set_up=False)
         self.assertIn("registered by me (manual setup)", talked)         # review 21: wording from the set-up fact
