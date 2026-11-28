@@ -60,3 +60,5 @@ Skill 1.16 and the shared Copy Agent Prompt document compact depth and page boun
 Skill 1.17 describes how to request grouped identity and named-parameter reads in the v1.9 prototype. [Grouped reads](../architecture/tool-surface.md#grouped-reads)
 
 Skill 1.18 describes exact owner approval, reported progress and audit-sequence recovery in the gated scalar evaluation. [Reviewed scalar groups](../architecture/tool-surface.md#reviewed-scalar-groups)
+
+Skill 1.19 includes the bounded topology pilot and guides agents toward individual calls, reviewed groups or approved Code Mode based on the workload and measured costs. [Dev3 workflow selection](../architecture/agent-integration.md#dev3-workflow-selection)

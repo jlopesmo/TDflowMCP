@@ -37,7 +37,7 @@ from tdflowmcp.policy import ACTIONS
 
 RESOLVERS = {"none", "project", "read_path", "read_children", "read_tree", "set_params", "create", "delete",
              "wire", "dat_text", "undo", "memory", "script", "copy", "promote", "discard", "save", "lease",
-             "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group"}
+             "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group", "build_topology", "undo_topology"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512, "pattern": r"^/[A-Za-z0-9_/]*$",
         "description": "Absolute operator path, e.g. /project1/geo1"}
 NAME = {"type": "string", "minLength": 1, "maxLength": 64, "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
@@ -207,6 +207,26 @@ def core_registry() -> Registry:
            "sequence. Current grants, operator state and exact native undo history must still match.",
            obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
                ["group_audit_seq"]), ("read", "update"), "undo_group", "undo_group"))
+    node_name = {"type": "string", "pattern": r"^[a-z][a-z0-9_]{0,30}$", "maxLength": 31}
+    port_index = {"type": "integer", "minimum": 0, "maximum": 31}
+    T(Tool("tdflow_build_topology", "Build one reviewed disposable operator network",
+           "Use the owner-enrolled empty Base COMP. List up to six new stock nodes upstream first, optional "
+           "constant TOP color or opacity settings, and exact source and destination indexes for each wire. "
+           "Eligible types: constantTOP, levelTOP, nullTOP, overTOP, constantCHOP, nullCHOP, gridSOP, nullSOP, "
+           "tableDAT and baseCOMP. DAT and COMP nodes are creation-only. Create, configure and wire at most 12 "
+           "operations in total. The complete plan needs one owner "
+           "approval. Repeat the same request after approval. Preserve the returned group_audit_seq for recovery.",
+           obj({"parent": PATH, "nodes": {"type": "array", "minItems": 1, "maxItems": 6, "items": obj({
+               "name": node_name, "type": NAME, "values": {"type": "object", "maxProperties": 4,
+                   "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}}}, ["name", "type"])},
+                "wires": {"type": "array", "maxItems": 6, "items": obj({"src": node_name, "dst": node_name,
+                    "src_index": port_index, "dst_index": port_index}, ["src", "dst", "src_index", "dst_index"])}},
+               ["parent", "nodes"]), ("read", "create", "update", "delete"), "build_topology", "build_topology"))
+    T(Tool("tdflow_undo_topology", "Undo a reviewed disposable topology plan",
+           "Restore the durable completed prefix in reverse order using the exact topology group audit sequence. "
+           "Current inverse grants, operator identities, live topology and native history must match.",
+           obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["group_audit_seq"]), ("read", "update", "delete"), "undo_topology", "undo_topology"))
     custom_name = {"type": "string", "maxLength": 32, "pattern": r"^[A-Z][a-z0-9]*$"}
     short_text = {"type": "string", "minLength": 1, "maxLength": 64}
     choice = obj({"name": {"type": "string", "maxLength": 32, "pattern": r"^[a-z][a-z0-9_]*$"},

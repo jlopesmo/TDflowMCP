@@ -7,6 +7,9 @@ from tdflowmcp.store import AuditUnavailable
 
 WRITE = "tdflow_set_parameter_group"
 RECOVER = "tdflow_undo_group"
+BUILD = "tdflow_build_topology"
+UNDO_TOPOLOGY = "tdflow_undo_topology"
+GROUP_RESOLVERS = frozenset({"write_group", "undo_group", "build_topology", "undo_topology"})
 PLAN_MS = 75
 DISPATCH_S = 6
 
@@ -26,8 +29,12 @@ def check_journal(engine):
 def run(engine, tool, args, agent, base, main, meta):
     try:
         check_journal(engine)
-        group = _Group(engine, agent, base, main)
-        if tool.name == WRITE:
+        group_type = _Group
+        if tool.name in (BUILD, UNDO_TOPOLOGY):
+            from tdflowmcp.topology import TopologyGroup
+            group_type = TopologyGroup
+        group = group_type(engine, agent, base, main)
+        if tool.name == group.write_tool:
             return group.write(tool, args, meta)
         return group.recover(args["group_audit_seq"])
     except AuditUnavailable:
@@ -39,6 +46,8 @@ def run(engine, tool, args, agent, base, main, meta):
 
 
 class _Group:
+    write_tool = WRITE
+
     def __init__(self, engine, agent, base, main):
         self.engine, self.agent, self.base, self.main = engine, agent, base, main
         self.adapter, self.store, self.clock = engine.adapter, engine.store, engine.clock
@@ -103,7 +112,7 @@ class _Group:
         self._current()
         return self.store.append("intent", decision="ALLOW", rule_id="GROUP", detail=detail, **self.base)
 
-    def _finish(self, intent, started, done, total, error, unknown, inverse_targets=None):
+    def _finish(self, intent, started, done, total, error, unknown, inverse_targets=None, *, verified=False):
         status = (
             "unknown" if unknown else
             "partial" if error and done else
@@ -115,6 +124,8 @@ class _Group:
                   "remaining": total - len(done) - bool(error)}
         receipt = {"status": status, "completed_audit_sequences": done, "failed_step": detail["failed_step"],
                    "error_code": error, "remaining": detail["remaining"]}
+        if verified and status == "ok":
+            detail["verified"] = receipt["verified"] = True
         if inverse_targets is not None:
             remaining = inverse_targets[len(done):]
             detail["unrestored_edit_sequences"] = receipt["unrestored_edit_sequences"] = remaining
@@ -145,22 +156,9 @@ class _Group:
         if not self.engine.policy.approvals:
             raise ToolFailure("APPROVAL_UNAVAILABLE", "Disposable scalar groups require an owner approval.")
         preview, stack, targets = self.main(lambda: self._plan(steps))
-        self._base_targets(targets)
-        try:
-            text, sha = APR.digest("approval review", {"steps": preview, "scope": "disposable evaluation"})
-            stack_sha = APR.digest("group native undo history", stack)[1]
-        except APR.ApprovalError as exc:
-            raise ToolFailure(exc.code, exc.message) from None
-        reason = "disposable scalar evaluation needs review of the ordered before and after values"
-        facts = APR.target_facts(targets) + [["review_sha256", sha], ["runtime_id", self.engine._runtime_id],
-                                             ["native_history_sha256", stack_sha]]
-        plan = {"policy_version": self.policy_version, "approval": {
-            "reason": reason, "reasons": [reason], "rule": "GROUP", "facts": facts, "review": text}}
-        supplied = (meta or {}).get("tdflow")
-        given = supplied.get("approval_id") if isinstance(supplied, dict) else None
-        self._current()
-        stop = self.engine._approval_gate(tool, args, self.agent, self.base, plan,
-                                          given if isinstance(given, str) else None)
+        stop, sha = self._approve(tool, args, meta, targets, stack,
+                                  {"steps": preview, "scope": "disposable evaluation"},
+                                  "disposable scalar evaluation needs review of the ordered before and after values")
         if stop is not None:
             return stop
         started = self.clock()
@@ -181,6 +179,24 @@ class _Group:
                 break
             done.append(seq)
         return self._finish(intent, started, done, len(steps), error, unknown)
+
+    def _approve(self, tool, args, meta, targets, stack, review, reason):
+        self._base_targets(targets)
+        try:
+            text, sha = APR.digest("approval review", review)
+            stack_sha = APR.digest("group native undo history", stack)[1]
+        except APR.ApprovalError as exc:
+            raise ToolFailure(exc.code, exc.message) from None
+        facts = APR.target_facts(targets) + [["review_sha256", sha], ["runtime_id", self.engine._runtime_id],
+                                             ["native_history_sha256", stack_sha]]
+        plan = {"policy_version": self.policy_version, "approval": {
+            "reason": reason, "reasons": [reason], "rule": "GROUP", "facts": facts, "review": text}}
+        supplied = (meta or {}).get("tdflow")
+        given = supplied.get("approval_id") if isinstance(supplied, dict) else None
+        self._current()
+        stop = self.engine._approval_gate(tool, args, self.agent, self.base, plan,
+                                          given if isinstance(given, str) else None)
+        return stop, sha
 
     def _write_step(self, intent, index, step, row, stack, deadline, full):
         child = dict(self.base, tool="tdflow_set_parameters", targets=[["update", step["path"]]],
@@ -229,6 +245,9 @@ class _Group:
             return dict(detail, group_before=before, group_after=after, group_before_stack=stack,
                         undo_runtime=self.engine._runtime_id)
 
+        return self._record_step(seq, label, child, link, stack, apply)
+
+    def _record_step(self, seq, label, child, link, stack, apply):
         detail, code, status = {}, None, "ok"
         try:
             detail = self.main(apply)
@@ -247,9 +266,12 @@ class _Group:
             return None, stack, "OUTCOME_UNRECORDED", True
         return oseq, detail.get("stack"), code, status == "unknown"
 
+    def _child_tool(self, step):
+        return "tdflow_set_parameters"
+
     def _recovery_records(self, group_seq):
         rows = self.store.events("seq=? AND agent_id=? AND tool=? AND kind='outcome' AND outcome IN ('ok','partial')",
-                                 (group_seq, self.agent.id, WRITE), 1)
+                                 (group_seq, self.agent.id, self.write_tool), 1)
         group = _json(rows[0]["detail"]) if rows else {}
         if group.get("runtime") != self.engine._runtime_id or not group.get("completed"):
             raise ToolFailure("UNDO_CONFLICT", "The group has no recoverable prefix in this runtime.")
@@ -264,12 +286,13 @@ class _Group:
         records = []
         for index, seq in enumerate(reversed(remaining)):
             rows = self.store.events(
-                "seq=? AND agent_id=? AND tool='tdflow_set_parameters' AND kind='outcome' AND outcome='ok'",
+                "seq=? AND agent_id=? AND rule_id='GROUP' AND kind='outcome' AND outcome='ok'",
                 (seq, self.agent.id), 1)
             detail = _json(rows[0]["detail"]) if rows else {}
             if (detail.get("group_intent_seq") != group["intent_seq"] or not detail.get("stack")
                     or detail.get("step") != len(remaining) - index or detail.get("reversible") != "td_undo"
                     or detail.get("undo_runtime") != self.engine._runtime_id or not detail.get("group_step")
+                    or rows[0]["tool"] != self._child_tool(detail["group_step"])
                     or (records and records[-1]["detail"]["stack"][1:] != detail["stack"])):
                 raise ToolFailure("UNDO_CONFLICT", "The complete native group recovery evidence is unavailable.")
             records.append(dict(rows[0], detail=detail))
@@ -316,4 +339,5 @@ class _Group:
             except Exception:
                 error, unknown = "OUTCOME_UNKNOWN", True
                 break
-        return self._finish(intent, started, done, len(records), error, unknown, [rec["seq"] for rec in records])
+        return self._finish(intent, started, done, len(records), error, unknown, [rec["seq"] for rec in records],
+                            verified=self.write_tool == BUILD)

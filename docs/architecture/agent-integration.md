@@ -104,3 +104,6 @@ Skill 1.16 and Copy Agent Prompt give ready agents the compact inspection bounds
 Skill 1.17 describes the v1.9 grouped-read prototype for known operators, including the per-group and named-parameter limits. The tool schema gives the same bounds to clients that use MCP discovery. [Grouped reads](tool-surface.md#grouped-reads)
 
 Skill 1.18 adds owner-reviewed scalar groups and recovery for tools discovered in an explicitly enabled disposable TouchDesigner process. It directs agents to stop on an unknown outcome and use the exact group audit sequence for recovery. [Reviewed scalar groups](tool-surface.md#reviewed-scalar-groups)
+## Dev3 workflow selection
+
+Skill 1.19 describes when to use individual calls, reviewed groups or approved Code Mode. Prefer one ordinary setter per operator for permitted constants when immediate edit time matters. Use a supported topology group when the owner wants one review and verified recovery for the whole plan. Code Mode fits bounded control flow and retains separate audited inverses for its child calls. [v1.9 milestone](../milestones/v1.9-agent-efficiency.md)

@@ -98,6 +98,12 @@ CATALOG: Tuple[Cap, ...] = (
     Cap("undo_group", "undo", "Undo a verified scalar group", ("tdflow_undo_group",), ("read", "update"),
         setting="scalar_evaluation",
         note="Requires the exact group audit sequence, current grants and unchanged native undo history."),
+    Cap("build_topology", "create", "Build a reviewed disposable topology", ("tdflow_build_topology",),
+        ("read", "create", "update", "delete"), approval="always", setting="topology_evaluation",
+        note="Only the enrolled empty Base COMP and supported stock recipes qualify."),
+    Cap("undo_topology", "undo", "Undo a reviewed disposable topology", ("tdflow_undo_topology",),
+        ("read", "update", "delete"), setting="topology_evaluation",
+        note="Requires the exact group audit sequence, current grants and verified live topology."),
     Cap("wire", "edit", "Wire and unwire operators", ("tdflow_connect", "tdflow_disconnect"), ("update", "read")),
     Cap("dat_data", "edit", "Write text of data DATs", ("tdflow_set_dat_text",), ("update",),
         note="Table and Text DATs the user tagged 'tdflowdata'."),
@@ -199,9 +205,12 @@ def _inactive(cap: Cap, f: dict) -> bool:
     return f["active"] is not None and any(t not in f["active"] for t in cap.tools)
 
 
+EVALUATION_SETTINGS = frozenset({"scalar_evaluation", "topology_evaluation"})
+
+
 def _visible_catalog(facts):
     active = (facts or {}).get("active") or ()
-    return [c for c in CATALOG if c.setting != "scalar_evaluation" or all(t in active for t in c.tools)]
+    return [c for c in CATALOG if c.setting not in EVALUATION_SETTINGS or all(t in active for t in c.tools)]
 
 
 def engine_status(cap: Cap, facts: Optional[Mapping] = None) -> dict:

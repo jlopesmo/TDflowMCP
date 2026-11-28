@@ -471,13 +471,16 @@ class Native:
         if a.get("review") and a.get("tool") == "tdflow_set_parameter_group":
             lines += ["", "Ordered scalar changes in this disposable project:",
                       json.dumps(a["review"], indent=2, ensure_ascii=False)]
+        elif a.get("review") and a.get("tool") == "tdflow_build_topology":
+            lines += ["", "Complete ordered topology plan in this disposable project:",
+                      json.dumps(a["review"], indent=2, ensure_ascii=False)]
         elif a.get("review"):
             review = a["review"]
             lines += ["", "Current callback settings (dynamic values are not evaluated):",
                       json.dumps(review["settings"], indent=2, ensure_ascii=False),
                       f"Bypass: {review['bypass']}", "Callback source:", review["callback_source"]]
         elif a.get("review_invalid"):
-            kind = "scalar" if a.get("tool") == "tdflow_set_parameter_group" else "callback"
+            kind = {"tdflow_set_parameter_group": "scalar", "tdflow_build_topology": "topology"}.get(a.get("tool"), "callback")
             lines += ["", f"The {kind} preview could not be verified. Request a fresh approval."]
         self._show("approval_view", "\n".join(lines))
         self.ext._set_note("Review, then approve/deny", 30)

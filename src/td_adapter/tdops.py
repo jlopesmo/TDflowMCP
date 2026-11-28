@@ -36,7 +36,7 @@ from tdflowmcp.engine import Adapter, Resolution, ToolFailure
 from tdflowmcp.policy import ACTIVATION_PARAMS, APPROVABLE_CREATE_TYPES, EXECUTABLE_TYPES, PARAM_DENYLIST, SAFE_CREATE_TYPES, Target
 from tdflowmcp.policy import _name_denied
 from tdflowmcp.store import _TOKENISH
-from tdflowmcp_td import custompars
+from tdflowmcp_td import custompars, topology
 
 DATA_TAG = "tdflowdata"
 GROUP_SCALAR_STYLES = {"colorr": "RGBA", "colorg": "RGBA", "colorb": "RGBA", "alpha": "Float"}
@@ -190,7 +190,7 @@ def _jsonable(v):
 
 
 class TDAdapter(Adapter):
-    def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None):
+    def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None, topology_root="", topology_tools=None):
         self.comp = comp
         self._custom_runtime = secrets.token_hex(16)
         self.root_fn = root_fn                   # current Projectroot (main thread)
@@ -202,7 +202,9 @@ class TDAdapter(Adapter):
         self._mem_cache = {}                     # (record name, text sha) -> parsed entry (review 9, F5b)
         self._group_targets = {path: int(o.id) for path in group_paths if (o := td.op(path)) is not None
                                and o.OPType == "constantTOP" and "tdflowgroup" in o.tags}
-        self._group_manifest = group_manifest if group_paths else None
+        self._group_manifest = group_manifest if group_paths or topology_root else None
+        self.topology_tools = topology_tools
+        self.topology = topology.NativeTopology(self, topology_root)
         self.refresh_protected()
 
     # ---- protection registry (§3.4: registration, tags for discovery only) --------------------
@@ -1201,7 +1203,7 @@ class TDAdapter(Adapter):
             raise ToolFailure("UNDO_CONFLICT", "The native undo history is unavailable.")
         return stack
 
-    def group_environment(self):
+    def group_environment(self, *, topology_root=""):
         """Require a small disposable graph of plain operators outside this TDflowMCP instance."""
         roots = {o.path: o for o in td.op("/").children}
         if set(roots) != {"/project1", "/ui", "/sys", "/local"}:
@@ -1217,6 +1219,8 @@ class TDAdapter(Adapter):
             o = pending.pop()
             if o == self.comp:
                 continue
+            if topology_root and o.path == topology_root:
+                continue  # the topology adapter verifies this exact enrolled subtree separately
             checked += 1
             kinds = ("baseCOMP", "containerCOMP") if checked == 1 else ("baseCOMP", "constantTOP", "nullTOP")
             if o is None or checked > 64 or o.OPType not in kinds:
@@ -1684,6 +1688,8 @@ class TDAdapter(Adapter):
 
     # ---- undo ----------------------------------------------------------------------------------
     def undo(self, record, snapshot=None):
+        if record["detail"].get("topology_after") is not None:
+            return self.topology.undo(record["detail"])
         d = record["detail"]
         kind = d.get("kind")
         if kind == "dat_text":

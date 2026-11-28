@@ -80,6 +80,15 @@ The result reports `status`, `group_audit_seq`, `completed_audit_sequences`, `fa
 
 Planning checks a cooperative 75 ms budget. Each write or recovery group stops starting new native steps after its six-second dispatch budget. `GROUP_LIMIT` reports a budget stop. Work already inside a native call may finish after either budget.
 
+### Reviewed disposable topology
+
+For dev3 evaluation on Windows with TouchDesigner 2025.32440, launch a fresh disposable process with `TDFLOW_TOPOLOGY_EVALUATION` set to one exact Base COMP path directly under `/project1`. Before enabling MCP, add the `tdflowtopology` tag to that empty COMP. The server enrolls its native identity. This opt-in adds two direct MCP tools.
+
+- `tdflow_build_topology` takes the exact `parent`, an ordered `nodes` list of up to six `{name, type, values?}` objects, and an optional `wires` list of `{src, dst, src_index, dst_index}` objects. Endpoints name newly planned siblings. List sources before their receivers. The plan has at most 12 operations including configurations. Each receiver port starts empty. The owner reviews the complete plan, including node position and constant before and after values. Repeat the exact request after approval.
+- `tdflow_undo_topology` takes the write's `group_audit_seq`. It checks the durable completed prefix, the current indexed graph and the exact native history, then verifies each inverse in reverse order. Keep the write sequence to resume recovery after a known partial stop. `verified: true` means the native snapshot matched the completed plan or recovery. An unknown outcome requires owner inspection.
+
+The pilot recipes are Constant, Level, Null and Over TOPs, Constant and Null CHOPs, Grid and Null SOPs, an empty Table DAT and an empty Base COMP. Configurable values are Constant TOP color and alpha and Level TOP opacity. DAT and COMP entries are creation-only. Existing executable-effect approvals govern work outside these recipes. [ADR-0022](../decisions/0022-agent-efficiency.md#bounded-grouped-topology-pilot)
+
 **Experiments and save (Phase 3 increment 2, implemented; [record](../research/2026-11-23-phase-3-experiments.md)):**
 
 | Tool | Classification | Purpose |

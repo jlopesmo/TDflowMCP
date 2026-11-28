@@ -233,7 +233,7 @@ def capabilities(b, base, sizes):
     b.goto(base + "/ui/#capabilities", 0.5)
     T("caps.DEEP_LINK_ASKS_TO_PAIR_FIRST", b.wait("document.getElementById('pair-status').textContent.includes("
                                                   "'capabilities')") and b.js("document.getElementById('app').hidden"))
-    n_rows = sum(1 for c in C.CATALOG if c.group not in ("protected", "future") and c.setting != "scalar_evaluation")
+    n_rows = sum(1 for c in C.CATALOG if c.group not in ("protected", "future") and c.setting not in C.EVALUATION_SETTINGS)
     for w, h in sizes:
         b.size(w, h)
         b.goto(base + "/boot.html?to=" + "/ui/%23capabilities", 0.3)

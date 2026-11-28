@@ -1,6 +1,6 @@
 # ADR-0022 — Grouped reads and reviewed operation plans
 
-**Status:** Conditionally Accepted for gated development and disposable evaluation by the owner on 2026-11-28. The owner previously authorized the read-only increment. Expansion to topology or executable effects and release require separate decisions. [Milestone](../milestones/v1.9-agent-efficiency.md)
+**Status:** Conditionally Accepted for gated development and disposable evaluation by the owner on 2026-11-28. The owner approved the bounded topology pilot for v1.9.0.dev3 from `c544ba9` on that date. Executable effects and release require separate decisions. [Milestone](../milestones/v1.9-agent-efficiency.md)
 
 ## Context
 
@@ -36,3 +36,9 @@ The implementation starts with built-in constant-mode `colorr`, `colorg`, `color
 Groups share the single-operation undo lock. Native dispatches use separate named undo blocks so TD never holds one across asynchronous audit work. Each grouped child uses a unique audit-sequence label, verified against the expected top and complete bounded visible history. A known partial prefix can be recovered in one direct call. A retry after a known partial recovery uses the exact write sequence and skips inverses with verified durable outcomes. Ordinary undo still handles ordinary edits. A lost outcome suspends the running engine. Later grouped requests reject an unresolved parent or child in the durable journal. Use a fresh disposable fixture after owner inspection of an unresolved group. [Derivative Undo Class](https://docs.derivative.ca/Undo_Class)
 
 The implementation checks a cooperative deadline during native planning and before each mutation or inverse. A native call that is already executing can run past the deadline. Authorization changes after the final dispatch check can arrive while a previously authorized native step is running. The handler rechecks authorization before returning a compact progress receipt, and revocation can arrive while the transport is writing it. These limits remain open for any later release decision.
+
+## Bounded grouped topology pilot
+
+The dev3 evaluation starts with one owner-enrolled empty Base COMP in a disposable Windows TouchDesigner 2025.32440 process. The exact review binds its live identity, the ordered canonical paths and types, the before and after values for built-in constants, the exact empty port destinations, the runtime, current authority and native undo history. The plan creates its own nodes, then configures constants, then wires upstream sources to new sinks. Apply ordinary create, named update and wire policy to each effect and require the inverse grants before the plan can run. Keep Script operators, DAT wiring and editable or unverified executable effects outside the plan. Permit additional stock recipes only with native evidence.
+
+The topology snapshot verifies type, identity, approved parameter state and both sides of every indexed wire inside the enrolled network. Stop at the first failed operation and keep the completed prefix. Recovery preflights every remaining inverse, confirms the current topology and native history, and verifies each inverse in reverse order. An uncertain result follows the same durable quarantine as scalar groups. The approval covers construction inside the enrolled network and excludes replacing owner nodes, connections or inputs.

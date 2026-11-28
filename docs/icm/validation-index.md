@@ -780,3 +780,38 @@ GitHub CI #194 passed on Windows and Ubuntu for `f74af04efef4d702fc47d445abd7e8b
 - The scalar repeat passed **62/62** on v1.8.0 and **139/139** on dev2, with both real clients and the unmatched-outcome restart check on dev2. For 12 scalar writes, median dev2 write elapsed time was **251.79 ms** across three existing per-operator calls, **549.99 ms** for approved Code Mode with one facade call per operator, **882.21 ms** for the reviewed group, and **917.27 ms** across individual scalar calls. The two-call reviewed group included one owner decision, produced 1,984 response bytes and left 13 durable outcomes. The per-operator path had the lowest elapsed time at all three sizes. The measured Code Mode gain came from using one existing call per operator inside the approved script.
 - Independent read-only Claude Code and Codex review of the topology harness and boundary trace confirmed the remaining native deadline and response-delivery limitations. The investigation records the uncovered delivery stages and a proposed later handler-side recheck. The package still has the same runtime and source digest. [Milestone](../milestones/v1.9-agent-efficiency.md)
 - Fresh Windows unit runs passed **651** tests on both standalone and bundled Python, with four and three skips respectively. Dashboard and Setup JavaScript syntax checks passed, and the recovered browser receipt records **179/179**.
+
+### v1.9.0.dev3 reviewed topology
+
+The local evaluation artifact is `build/v1.9.0-dev3/TDflowMCP.tox`, SHA-256 `68731ec96a9953767fe75d81a472227dd6e3cd3b857b9d381bce745674d143a9`. Its embedded source digest `699a2fe7b920da1aaa39119a823f4bc01bbadd8ef1631f264203e4b847fa6bbc` matches the recomputed source plan. The disposable Windows TouchDesigner 2025.32440 builder reported zero embedded hash mismatches.
+
+`run_td_topology.py --live-clients --crash` passed **119/119**. The two real clients requested the exact review in one call, then applied, inspected, undid and reinspected in four calls. Both reported three nodes and two wires after the build and zero nodes after recovery. The same package verified Over TOP input 1, stock CHOP and SOP chains, Table DAT and Base COMP creation and recovery, and a 12-operation plan. It refused a larger plan, a parent edit and missing inverse grants. A known partial write was recovered. The restart reopened the same disposable audit store, verified its chain, and refused both write and recovery while the unmatched child intent remained. An earlier trial's restart used a different project directory and timed out before valid restart evidence. The corrected fixture passed.
+
+The same seven operations were replayed and checked three times per mode. Table cells show median requests, response bytes, elapsed milliseconds and owner decisions, in that order. Elapsed time includes the scripted owner interaction where applicable.
+
+| Mode | Apply | Recover |
+|---|---|---|
+| Individual MCP | 7 / 3,159 / 566.86 / 0 | 7 / 2,281 / 748.84 / 0 |
+| Approved Code Mode | 2 / 3,480 / 849.79 / 1 | 7 / 2,281 / 799.55 / 0 |
+| Reviewed topology | 2 / 1,933 / 717.79 / 1 | 1 / 537 / 796.51 / 0 |
+
+Every trial verified the indexed graph and restored the empty fixture. The topology group reduced recovery requests and response size. Individual calls completed construction and recovery fastest in this fixture. Code Mode retains individual inverses and is useful when the task requires script control flow. [Milestone](../milestones/v1.9-agent-efficiency.md#dev3-topology-pilot)
+
+The complete final unit suites each ran **664 tests** with four skips in standalone Windows Python and three in TouchDesigner-bundled Python. The new fault checks covered stale plans, partial write and recovery, lost audit outcomes, a failed pre-dispatch check, unverified inverses and handler-side withholding. Dashboard and Setup syntax checks passed. The browser suite passed **179/179**.
+
+Independent read-only Claude Code and Codex reviewed final input SHA-256 `91732bb60109c078c40d1dc6ef6aec437b7bb13e4c2ff03bde307b5c5e548eb3`. Earlier review prompted exact parent and factory flag checks. Native evidence confirmed the factory states of the eligible recipes. The compatibility rerun confirmed the unknown-tool RPC contract after the handler change. The remaining review observations concern owner recovery after a withheld response, the deliberate quarantine after an uncertain native result, and in-flight and cooperative deadline limits. [Security model](../architecture/security-model.md#13-disposable-topology-pilot)
+
+The exact final package also passed serial Windows TouchDesigner 2025.32440 capability and regression checks. Native and harness totals are recorded separately for these suites.
+
+| Suite | Native | Harness |
+|---|---:|---:|
+| MCP and single-operation compatibility | 103/103 | 298/298 |
+| Component creation, configuration and wiring | 35/35 | 187/187 |
+| Setup Assistant | 59/59 | 71/71 |
+| Audit durability and restart | 49/49 | 105/105 |
+| Project memory | 54/54 | 182/182 |
+| Onboarding with Skill 1.19 | 7/7 | 47/47 |
+| Native Claude Code | 90/90 | 83/83 |
+| Native Codex | 55/55 | 68/68 |
+
+Offline drafts with real clients passed **106/106**, network diagrams **43/43**, diagnostics **58/58**, and native visual acceptance **16/16** with window screenshots. Scalar groups with crash recovery passed **137/137**. Grouped reads and the existing workflow comparison with both live clients passed **74/74**. All 15 packaged suites used the final binary in serial disposable projects.

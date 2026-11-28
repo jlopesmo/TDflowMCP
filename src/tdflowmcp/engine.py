@@ -235,10 +235,10 @@ class Engine:
             return self._deny(base, "INVALID_ARGS", "V1", "Use compact inspection through a direct MCP call.", None)
         if in_script and tool.resolver == "read_group":
             return self._deny(base, "DENIED", "S5", "Use grouped inspection through a direct MCP call.", None)
-        if in_script and tool.resolver in ("write_group", "undo_group"):
+        from tdflowmcp import grouped_mutation
+        if in_script and tool.resolver in grouped_mutation.GROUP_RESOLVERS:
             return self._deny(base, "DENIED", "S5", "Use grouped tools through a direct MCP call.", None)
-        if tool.resolver in ("write_group", "undo_group"):
-            from tdflowmcp import grouped_mutation
+        if tool.resolver in grouped_mutation.GROUP_RESOLVERS:
             if not self._undo_lock.acquire(blocking=False):
                 return self._deny(base, "UNDO_BUSY", "U0", "Another grouped change or recovery is in progress.", None)
             try:
@@ -365,6 +365,27 @@ class Engine:
             if self.policy.version(current) != plan["policy_version"]:
                 return self._deny(base, "PRECONDITION_CHANGED", "R0", _read_policy_changed(tool), None)
         return r
+
+    def delivery_check(self, token_id, name, args):
+        """Capture handler-safe authorization facts for guarded successful replies."""
+        from tdflowmcp.grouped_mutation import GROUP_RESOLVERS
+        tool = self.registry.get(name)
+        if tool is None or (tool.resolver not in GROUP_RESOLVERS and not _guarded_read(tool, args)):
+            return None
+        agent = self.identity.agent_for_token(token_id)
+        expected = (agent.id, self.policy.version(agent)) if agent is not None else None
+
+        def check():
+            live = self.identity.agent_for_token(token_id)
+            if live is None or expected is None or live.id != expected[0]:
+                return 401, "UNAUTHENTICATED"
+            if self.suspended():
+                return 503, "SUSPENDED"
+            if self.policy.version(live) != expected[1]:
+                return 403, "MCP_RESPONSE_CHANGED"
+            return None
+
+        return check
 
     def draft_request(self, action, args, audit, main, authenticated):
         """Route exact offline data through the same durable worker without dispatching an operator call."""

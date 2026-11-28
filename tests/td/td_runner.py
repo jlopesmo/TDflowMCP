@@ -83,7 +83,7 @@ def sha_text(text):
 
 
 def load():
-    if MODE == "grouped_mutation":
+    if MODE in ("grouped_mutation", "topology"):
         return S["group_component"]
     if MODE in ("memory_restart", "native_restart", "native_restart2", "native_recover", "codex_restart",
                 "offline_drafts_restart"):
@@ -126,6 +126,10 @@ def script():
     if MODE == "grouped_mutation":
         ext.launcher = lambda url: True
         yield from __import__("td_runner_grouped_mutation").run(comp, ext, T, frames, until, checkpoint, R)
+        return
+    if MODE == "topology":
+        ext.launcher = lambda url: True
+        yield from __import__("td_runner_topology").run(comp, ext, T, frames, until, checkpoint, R)
         return
     if MODE in ("offline_drafts", "offline_drafts_restart"):
         ext.launcher = lambda url: True
@@ -458,7 +462,7 @@ def on_frame(me, frame):
         return
     S["driver"] = True
     parent = td.op("/project1")
-    if MODE == "grouped_mutation":
+    if MODE in ("grouped_mutation", "topology"):
         S["group_component"] = parent.loadTox(TOX)
         td.run("import td_runner; td_runner.group_frame()", endFrame=True)
         return

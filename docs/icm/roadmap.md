@@ -126,7 +126,7 @@ The owner accepted the residual risk for local evaluation, approved the Windows 
 
 The owner authorized benchmarking, scoped grouped reads and gated scalar mutation evaluation on `dev`. Compare individual calls, approved Code Mode and structured groups. Validate exact consolidated approval, per-step progress and grouped recovery in disposable projects before deciding whether to expand eligibility. [Development milestone](../milestones/v1.9-agent-efficiency.md) · [ADR-0022](../decisions/0022-agent-efficiency.md)
 
-The dev2 evaluation covers reviewed scalar groups and single-operation topology recovery. A grouped topology pilot and grouped executable effects need separate owner decisions. Any broader rollout also needs a decision on the native deadline, response-delivery authorization and owner reconciliation of an unresolved group journal. [Evaluation evidence](validation-index.md#v190dev2-completion) · [Topology eligibility assessment](../milestones/v1.9-agent-efficiency.md#topology-eligibility-assessment)
+The dev2 evaluation covers reviewed scalar groups and single-operation topology recovery. The owner approved the dev3 bounded grouped topology pilot for disposable evaluation from `c544ba9`. Start with the TOP chain and expand only to stock recipes verified on the supported build. Grouped executable effects need a separate owner decision. A broader rollout also needs a decision on the cooperative native deadline, in-flight response delivery and owner reconciliation of an unresolved group journal. [Dev2 evidence](validation-index.md#v190dev2-completion) · [Topology pilot](../milestones/v1.9-agent-efficiency.md#dev3-topology-pilot)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
