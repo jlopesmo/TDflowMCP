@@ -823,3 +823,28 @@ Offline drafts with real clients passed **106/106**, network diagrams **43/43**,
 GitHub CI #197 passed documentation, secret scan and unit tests on Windows and Ubuntu for the exact frozen dev3 commit `79c81e3216a58ff4c2a3018ad46a0c09f5e53c8f` after it was pushed to `origin/dev`. [Dev CI #197](https://github.com/jlopesmo/TDflowMCP/actions/runs/46200721030)
 
 An independent workspace reviewer compared candidate `e062b548aaf688ff7fb6f80b4f31b6f6a1d28a76` to `79c81e3`. The reviewer found the version and generated prompt were the only product changes and confirmed that authorization, approval, audit, eligibility, recovery and transport sources were identical. The reviewer independently checked the clean candidate manifest, both `.tox` aliases, the four checksum entries and all five ZIP entries. The packaged guide now names the ambient-graph and panel-target checks that can cause `GROUP_ENVIRONMENT`. The guide correction changes documentation only.
+
+Candidate source `e062b548aaf688ff7fb6f80b4f31b6f6a1d28a76` also passed Windows and Ubuntu documentation, secret scan and unit tests. [Candidate CI #198](https://github.com/jlopesmo/TDflowMCP/actions/runs/46201153230)
+
+The clean candidate build on Windows TouchDesigner **2025.32440** reported zero embedded hash mismatches. Its source digest is `bd389120cd607c36fa5e6ac621887fddcaa89af85c85c4d5b02b181935ff86e3` and its `.tox` SHA-256 is `6f31ce9d3147caf4cfe71724325205291980500d2d10e6dda137ef67d9bac311`. The revised archive, `dist/TDflowMCP-1.9.0-candidate-e062b548aa-guide-73f9625391.zip`, combines those same native bytes with the guide pinned to clean commit `73f9625391923122fa81cade7718bec6f0b3f095`. The independent follow-up verified identical `src/`, `tests/` and `tools/` trees, exact guide bytes, both binary aliases, checksums and ZIP integrity. `SHA256SUMS` SHA-256 is `0efad17491fb53941278a9b85aa98f05edc306ec19ac9d90b218360a1cb52916`. ZIP SHA-256 is `f5ee1946b2486c0d7a6376d056b76337d3e9fe47a6da6cd6e900b5967c836651`. The manifest identifies an untagged candidate with `release: false`.
+
+Local unit suites each ran **664 tests**, with four skips in standalone Windows Python and three in TouchDesigner-bundled Python. Setup and dashboard JavaScript syntax checks and the disposable browser suite passed **179/179**. The targeted first-message prompt checks passed **13/13**. Testing on a newer TouchDesigner build and tagged release verification are **not executed**. [Draft PR #32](https://github.com/jlopesmo/TDflowMCP/pull/32)
+
+Packaged Windows TouchDesigner 2025.32440 acceptance used the candidate `.tox` digest above. Native and external harness counts are separate.
+
+| Suite | Native | Harness |
+|---|---:|---:|
+| MCP and single operations | 103/103 | 298/298 |
+| Component authoring and connectors | 35/35 | 187/187 |
+| Setup Assistant | 59/59 | 71/71 |
+| Audit durability and restart | 49/49 | 105/105 |
+| Project memory | 54/54 | 182/182 |
+| Onboarding with Skill 1.19 | 7/7 | 47/47 |
+| Native Claude Code and Copy Agent Prompt | 90/90 | 83/83 |
+| Native Codex | 55/55 | 68/68 |
+
+The native copied-prompt assertion verified the grouped-read and disposable-write wording. Its live Claude Code session connected using that prompt and verified the first-message behavior. `run_td_topology.py --live-clients --crash` passed **119/119** on the final candidate, including both clients, the at-limit plan, reverse recovery, and unmatched-outcome restart quarantine.
+
+Offline draft acceptance with real clients passed **106/106**, network diagrams **43/43**, diagnostics **58/58**, and native visual checks **16/16** with window screenshots.
+
+Scalar groups with crash recovery passed **137/137**. The grouped-read and existing workflow comparison with real Claude Code and Codex passed **74/74**. The 15 packaged suites passed in serial disposable projects on the single candidate digest. The original and revised archives contain the same tested native bytes.
