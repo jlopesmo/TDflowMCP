@@ -96,6 +96,16 @@ Start with a plain project using the stock system and component callbacks and a 
 
 If you see `GROUP_ENVIRONMENT`, check the disposable fixture. Keep one user root at `/project1`. Outside the TDflowMCP component and the enrolled topology subtree, use only Base COMPs and Constant or Null TOPs. Keep the ambient graph within 64 operators, with stock callbacks and no custom controls. If the disposable `/project1` Container COMP has nondefault panel targets, clear its `resizecomp` and `repocomp` fields. Leave the installed system and TDflowMCP callbacks as shipped.
 
+### Stock template evaluation in v1.10.0.dev1
+
+Use the development `.tox` in a fresh disposable Windows project with TouchDesigner 2025.32440. Set `$env:TDFLOW_TEMPLATE_EVALUATION = '/project1/templates'` in the launching PowerShell window. Before enabling MCP, create an empty Base COMP at that path and add the `tdflowtemplate` tag. Keep the ambient graph and installed component within the existing disposable checks. Grant the evaluating agent scoped read, create, update and delete under `/project1/templates/**`.
+
+1. Ask the agent to call `tdflow_instantiate_template` with `parent` `/project1/templates`, a new `name`, and `recipe` `top_color_treatment` or `chop_signal_control` at `version` `1`.
+2. View the complete ordered plan in TouchDesigner or the paired dashboard. The preview shows each new operator, default controls and exact connector indexes. After approval, have the agent repeat the same request.
+3. Inspect the returned named controls and internal `output` node. Use `tdflow_undo_template` with the returned `group_audit_seq` before other edits when you want to recover the template. Only one instance at a time qualifies per enrolled parent. Use a fresh disposable run to evaluate a different parent.
+
+The TOP recipe exposes source color and treatment opacity through built-in parameters. The CHOP recipe exposes signal level and gain. Both start from an internal source. Their `output` node is inside the Base COMP. [Template milestone](../milestones/v1.10-creative-workflows.md)
+
 **If Codex does not connect.**
 - *Installed Agents* says `Codex (too old)`: the Codex VS Code extension is older than 26.1117. Update it, then pulse
   Connect Agent again.

@@ -35,6 +35,9 @@
     "tdflowmcp.topology": {
       "path": "src/tdflowmcp/topology.py"
     },
+    "tdflowmcp.templates": {
+      "path": "src/tdflowmcp/templates.py"
+    },
     "tdflowmcp.engine": {
       "path": "src/tdflowmcp/engine.py"
     },
@@ -800,6 +803,8 @@
     "tdflow_undo_group",
     "tdflow_build_topology",
     "tdflow_undo_topology",
+    "tdflow_instantiate_template",
+    "tdflow_undo_template",
     "tdflow_handoff_create",
     "tdflow_handoff_resume",
     "tdflow_lease_scope",

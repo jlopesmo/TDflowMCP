@@ -9,7 +9,10 @@ WRITE = "tdflow_set_parameter_group"
 RECOVER = "tdflow_undo_group"
 BUILD = "tdflow_build_topology"
 UNDO_TOPOLOGY = "tdflow_undo_topology"
-GROUP_RESOLVERS = frozenset({"write_group", "undo_group", "build_topology", "undo_topology"})
+INSTANTIATE = "tdflow_instantiate_template"
+UNDO_TEMPLATE = "tdflow_undo_template"
+GROUP_RESOLVERS = frozenset({"write_group", "undo_group", "build_topology", "undo_topology",
+                             "instantiate_template", "undo_template"})
 PLAN_MS = 75
 DISPATCH_S = 6
 
@@ -33,6 +36,9 @@ def run(engine, tool, args, agent, base, main, meta):
         if tool.name in (BUILD, UNDO_TOPOLOGY):
             from tdflowmcp.topology import TopologyGroup
             group_type = TopologyGroup
+        elif tool.name in (INSTANTIATE, UNDO_TEMPLATE):
+            from tdflowmcp.templates import TemplateGroup
+            group_type = TemplateGroup
         group = group_type(engine, agent, base, main)
         if tool.name == group.write_tool:
             return group.write(tool, args, meta)
@@ -47,6 +53,7 @@ def run(engine, tool, args, agent, base, main, meta):
 
 class _Group:
     write_tool = WRITE
+    verify_recovery = False
 
     def __init__(self, engine, agent, base, main):
         self.engine, self.agent, self.base, self.main = engine, agent, base, main
@@ -112,20 +119,24 @@ class _Group:
         self._current()
         return self.store.append("intent", decision="ALLOW", rule_id="GROUP", detail=detail, **self.base)
 
-    def _finish(self, intent, started, done, total, error, unknown, inverse_targets=None, *, verified=False):
+    def _finish(self, intent, started, done, total, error, unknown, inverse_targets=None, *, verified=False,
+                verification=None):
         status = (
             "unknown" if unknown else
             "partial" if error and done else
             "stopped" if error else
             "ok"
         )
+        failed_step = len(done) + 1 if error and len(done) < total else None
         detail = {"intent_seq": intent, "runtime": self.engine._runtime_id, "status": status,
-                  "completed": done, "total": total, "failed_step": len(done) + 1 if error else None,
-                  "remaining": total - len(done) - bool(error)}
+                  "completed": done, "total": total, "failed_step": failed_step,
+                  "remaining": total - len(done) - (failed_step is not None)}
         receipt = {"status": status, "completed_audit_sequences": done, "failed_step": detail["failed_step"],
                    "error_code": error, "remaining": detail["remaining"]}
         if verified and status == "ok":
             detail["verified"] = receipt["verified"] = True
+            if verification is not None:
+                detail["instance"] = receipt["instance"] = verification
         if inverse_targets is not None:
             remaining = inverse_targets[len(done):]
             detail["unrestored_edit_sequences"] = receipt["unrestored_edit_sequences"] = remaining
@@ -340,4 +351,4 @@ class _Group:
                 error, unknown = "OUTCOME_UNKNOWN", True
                 break
         return self._finish(intent, started, done, len(records), error, unknown, [rec["seq"] for rec in records],
-                            verified=self.write_tool == BUILD)
+                            verified=self.verify_recovery)

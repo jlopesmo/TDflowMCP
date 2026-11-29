@@ -439,3 +439,7 @@ The untagged v1.9.0 candidate from clean source `e062b54` passed all 15 packaged
 ### v1.9.0 release
 
 The annotated `v1.9.0` tag points to PR #32's merge commit `c3beee3a1fdb57e71acb93031afce0c13ee5e49a`. The clean tagged build passed all 15 packaged suites on Windows with TouchDesigner 2025.32440. Grouped reads use the ordinary scoped read surface. Grouped scalar and topology mutations remain gated for disposable evaluation. GitHub-hosted Windows and Ubuntu verified the five public assets. The owner waived a newer TouchDesigner runtime check for v1.9.0 only. [Public release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.9.0) · [Release receipts](validation-index.md#v190-tagged-release)
+
+### v1.10.0.dev1 stock templates
+
+The development source adds TOP color treatment and CHOP signal control recipes under a separate disposable launch gate. Targeted tests observed exact version and plan binding, policy denials before graph planning, partial recovery, receipt-failure audit quarantine and the final delivery check. A prototype on Windows TouchDesigner 2025.32440 produced the expected TOP pixels and recovered the original empty parent. [Dev1 validation](validation-index.md#v1100dev1-stock-template-development) · [ADR-0023](../decisions/0023-versioned-stock-templates.md)

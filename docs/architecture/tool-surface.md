@@ -128,6 +128,12 @@ Errors added in 2A: `MEMORY_UNAVAILABLE` (no, an uninitialised, or more than one
 - **Phase 3:** `tdflow_snapshot_create/restore`, `tdflow_search_api`/`tdflow_describe_api` (progressive disclosure), `tdflow_execute_python` (raw, disabled by default), `tdflow_get_call_output` (stdout/stderr of the agent's own script calls; no global redirect).
 - **Phase 4+ extensions (candidates):** `tdflow_x_trace_cook` (debugging). Implemented instead of the `tdflow_x_` names: `tdflow_capture_top`, `tdflow_describe_network` (hints), `tdflow_lease_scope`.
 
+## Disposable stock templates
+
+`tdflow_instantiate_template` takes `parent`, `name`, `recipe` and exact integer `version`. The supported recipes are `top_color_treatment` and `chop_signal_control`, both at version `1`. The initial call requests owner approval for the full ordered plan. The owner sees the new Base COMP and child paths, constant defaults, named controls, internal output and exact connector indexes. Repeat the identical request after approval. A verified success returns the instance path, native identity, output and controls together with the grouped audit sequence. Unknown recipe versions return `TEMPLATE_VERSION`.
+
+`tdflow_undo_template` takes the `group_audit_seq` from instantiation. Current permissions, live graph and exact native history must match. It restores the durable completed prefix in reverse order. Both tools require the independent disposable launch opt-in, and both are direct MCP calls. [Evaluation setup](../operations/install.md#stock-template-evaluation-in-v1100dev1) · [ADR-0023](../decisions/0023-versioned-stock-templates.md)
+
 ## Conventions
 
 - **Versioning:** additive, backward-compatible changes (new optional arguments, new output fields) do not change `tool_surface_version`. Removing or renaming a tool, argument or field, or changing a meaning, bumps it.

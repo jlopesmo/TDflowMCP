@@ -37,7 +37,8 @@ from tdflowmcp.policy import ACTIONS
 
 RESOLVERS = {"none", "project", "read_path", "read_children", "read_tree", "set_params", "create", "delete",
              "wire", "dat_text", "undo", "memory", "script", "copy", "promote", "discard", "save", "lease",
-             "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group", "build_topology", "undo_topology"}
+             "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group", "build_topology",
+             "undo_topology", "instantiate_template", "undo_template"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512, "pattern": r"^/[A-Za-z0-9_/]*$",
         "description": "Absolute operator path, e.g. /project1/geo1"}
 NAME = {"type": "string", "minLength": 1, "maxLength": 64, "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
@@ -227,6 +228,21 @@ def core_registry() -> Registry:
            "Current inverse grants, operator identities, live topology and native history must match.",
            obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
                ["group_audit_seq"]), ("read", "update", "delete"), "undo_topology", "undo_topology"))
+    T(Tool("tdflow_instantiate_template", "Preview and instantiate a versioned stock component",
+           "In the independently enrolled empty disposable Base COMP, preview a new Base COMP from "
+           "top_color_treatment or chop_signal_control, each at version 1. The owner reviews all paths, "
+           "constant controls and exact wires. Repeat the same arguments after approval. The verified result "
+           "names the instance, internal output and controls. Save group_audit_seq for recovery.",
+           obj({"parent": PATH, "name": node_name,
+                "recipe": {"type": "string", "enum": ["top_color_treatment", "chop_signal_control"]},
+                "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["parent", "name", "recipe", "version"]), ("read", "create", "update", "delete"),
+           "instantiate_template", "instantiate_template"))
+    T(Tool("tdflow_undo_template", "Undo a reviewed template instantiation",
+           "Restore the durable completed prefix in reverse order using the exact template group audit sequence. "
+           "Current inverse grants, component state and native undo history must match.",
+           obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["group_audit_seq"]), ("read", "update", "delete"), "undo_template", "undo_template"))
     custom_name = {"type": "string", "maxLength": 32, "pattern": r"^[A-Z][a-z0-9]*$"}
     short_text = {"type": "string", "minLength": 1, "maxLength": 64}
     choice = obj({"name": {"type": "string", "maxLength": 32, "pattern": r"^[a-z][a-z0-9_]*$"},

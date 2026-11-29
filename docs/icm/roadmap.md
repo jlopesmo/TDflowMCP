@@ -134,6 +134,8 @@ The v1.9.0 release candidate freezes dev3 at `79c81e3`. On 2026-11-28 the owner 
 
 The owner approved the first increment on 2026-11-28, and both hosted platforms verified the v1.9.0 downloads. Develop two reusable stock recipes with versioning, exact preview, construction, verification, recovery and benchmark evidence. Organization, procedural patterns, interfaces and GLSL remain separate proposed increments. [Milestone and acceptance criteria](../milestones/v1.10-creative-workflows.md)
 
+Dev1 uses a separate disposable launch opt-in and two fixed stock recipe versions. The templates reuse the exact grouped plan and recovery path. The next proposed increment compares position-only network organization before deciding whether to enable native layout edits. [ADR-0023](../decisions/0023-versioned-stock-templates.md) · [Subsequent increment evaluation](../milestones/v1.10-creative-workflows.md#subsequent-increment-evaluation)
+
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
 The owner ran the hands-on check on `1.0.1rc1` and reported it passed ([Issue #3](https://github.com/jlopesmo/TDflowMCP/issues/3#issuecomment-7175371704)): OpenAI Codex selected, Connect Agent approved, the Codex chat in VS Code returned `tdflow_whoami`, TouchDesigner showed `Agent Connected — Ready` and `Codex 0.171.0`. Decided:

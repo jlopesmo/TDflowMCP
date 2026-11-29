@@ -190,7 +190,8 @@ def _jsonable(v):
 
 
 class TDAdapter(Adapter):
-    def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None, topology_root="", topology_tools=None):
+    def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None, topology_root="", topology_tools=None,
+                 template_root=""):
         self.comp = comp
         self._custom_runtime = secrets.token_hex(16)
         self.root_fn = root_fn                   # current Projectroot (main thread)
@@ -202,9 +203,10 @@ class TDAdapter(Adapter):
         self._mem_cache = {}                     # (record name, text sha) -> parsed entry (review 9, F5b)
         self._group_targets = {path: int(o.id) for path in group_paths if (o := td.op(path)) is not None
                                and o.OPType == "constantTOP" and "tdflowgroup" in o.tags}
-        self._group_manifest = group_manifest if group_paths or topology_root else None
+        self._group_manifest = group_manifest if group_paths or topology_root or template_root else None
         self.topology_tools = topology_tools
         self.topology = topology.NativeTopology(self, topology_root)
+        self.templates = topology.NativeTemplate(self, template_root)
         self.refresh_protected()
 
     # ---- protection registry (§3.4: registration, tags for discovery only) --------------------
@@ -1689,7 +1691,9 @@ class TDAdapter(Adapter):
     # ---- undo ----------------------------------------------------------------------------------
     def undo(self, record, snapshot=None):
         if record["detail"].get("topology_after") is not None:
-            return self.topology.undo(record["detail"])
+            detail = record["detail"]
+            adapter = self.templates if detail["topology_after"].get("template") else self.topology
+            return adapter.undo(detail)
         d = record["detail"]
         kind = d.get("kind")
         if kind == "dat_text":

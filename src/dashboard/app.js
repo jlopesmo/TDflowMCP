@@ -290,6 +290,9 @@
       } else if (a.review && a.tool === "tdflow_build_topology") {
         card.append(el("p", "Complete ordered topology plan in this disposable project"),
           el("pre", JSON.stringify(a.review, null, 2)));
+      } else if (a.review && a.tool === "tdflow_instantiate_template") {
+        card.append(el("p", "Versioned template, default controls and exact plan in this disposable project"),
+          el("pre", JSON.stringify(a.review, null, 2)));
       } else if (a.review) {
         const settings = el("details");
         settings.append(el("summary", "Current callback settings"), el("pre",
@@ -297,7 +300,8 @@
         card.append(el("p", "Current active parameter · " + JSON.stringify(a.review.active)), settings);
         card.append(el("p", "Callback source"), el("pre", a.review.callback_source));
       } else if (a.review_invalid) {
-        const reviewKind = { tdflow_set_parameter_group: "scalar", tdflow_build_topology: "topology" }[a.tool] || "callback";
+        const reviewKind = { tdflow_set_parameter_group: "scalar", tdflow_build_topology: "topology",
+          tdflow_instantiate_template: "template" }[a.tool] || "callback";
         card.append(el("p", "The " + reviewKind + " preview could not be verified. Request a fresh approval."));
       }
       if (a.note) card.append(el("p", "Your note: " + a.note));

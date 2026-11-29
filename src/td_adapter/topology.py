@@ -2,11 +2,13 @@
 import td
 
 from tdflowmcp.engine import ToolFailure
+from tdflowmcp.templates import TEMPLATE_DEFAULTS, TEMPLATE_INPUT_COUNTS
 from tdflowmcp.topology import CHILD_TOOLS, CONFIG_DEFAULTS, FACTORY_FLAGS, INPUT_COUNTS
 
 # Observed factory expressions on the supported Windows build. The pilot never
 # writes, evaluates or authorizes edits to these fields, and keeps export off.
 FACTORY_EXPRESSIONS = {"constantCHOP": {"rate": "me.time.rate", "autoexportroot": "parent()"},
+                       "mathCHOP": {"autoexportroot": "parent()"},
                        "nullCHOP": {"autoexportroot": "parent()"}}
 
 
@@ -44,12 +46,16 @@ def _constant_parameters(op, names):
 
 
 class NativeTopology:
+    tag = "tdflowtopology"
+    input_counts = INPUT_COUNTS
+    defaults = CONFIG_DEFAULTS
+
     def __init__(self, adapter, root):
         self.adapter = adapter
         self.root = root
         parent = td.op(root) if root else None
         self.parent_id = (int(parent.id) if parent is not None and parent.OPType == "baseCOMP"
-                          and "tdflowtopology" in parent.tags else None)
+                          and self.tag in parent.tags else None)
 
     @staticmethod
     def _ports(op, direction):
@@ -57,27 +63,35 @@ class NativeTopology:
             for connector in getattr(op, name, ()):
                 yield connector, name.endswith("COMPConnectors")
 
-    def snapshot(self, parent):
+    def _root(self, parent):
         if parent != self.root or self.parent_id is None:
             raise _ineligible()
         self.adapter.group_environment(topology_root=parent)
         root = self.adapter._op(parent, "evaluation network")
         flags, comment = _flags(root), root.comment or ""
         if (root.path != parent or root.OPType != "baseCOMP" or int(root.id) != self.parent_id
-                or set(root.tags) != {"tdflowtopology"} or root.storage or flags != FACTORY_FLAGS or comment
+                or set(root.tags) != {self.tag} or root.storage or flags != FACTORY_FLAGS or comment
                 or any(port.connections for direction in ("input", "output") for port, _ in self._ports(root, direction))):
             raise _ineligible()
         _constant_parameters(root, ())
+        return root, flags, comment
+
+    def snapshot(self, parent):
+        root, flags, comment = self._root(parent)
         children = root.children
         if len(children) > 6:
             raise _ineligible()
+        return dict(parent=parent, parent_id=self.parent_id, parent_flags=flags, parent_comment=comment,
+                    **self._network(children))
+
+    def _network(self, children, *, nested=False):
         nodes = {}
         for op in children:
             kind = op.OPType
-            if (kind not in INPUT_COUNTS or op.tags or op.storage or (op.isCOMP and op.children)
-                    or (op.isCHOP and op.export)):
+            if (kind not in self.input_counts or op.tags or op.storage or (op.isCHOP and op.export)
+                    or (not nested and op.isCOMP and op.children)):
                 raise _ineligible()
-            values = _constant_parameters(op, CONFIG_DEFAULTS.get(kind, {}))
+            values = _constant_parameters(op, self.defaults.get(kind, {}))
             if kind == "tableDAT" and op.text != "\r\n":
                 raise _ineligible()
             nodes[op.path] = {"id": int(op.id), "type": kind, "values": values,
@@ -100,8 +114,7 @@ class NativeTopology:
                         edges.add(endpoints)
         if observed["input"] != observed["output"] or len(observed["input"]) > 6:
             raise _ineligible()
-        return {"parent": parent, "parent_id": self.parent_id, "parent_flags": flags, "parent_comment": comment, "nodes": nodes,
-                "wires": [list(wire) for wire in sorted(observed["input"])]}
+        return {"nodes": nodes, "wires": [list(wire) for wire in sorted(observed["input"])]}
 
     def matches(self, expected, stack):
         try:
@@ -133,3 +146,29 @@ class NativeTopology:
             return {"undone": True, "verified": self.matches(detail["topology_before"], detail["group_before_stack"])}
         except Exception as exc:
             raise ToolFailure("OUTCOME_UNKNOWN", "TouchDesigner could not confirm topology recovery.") from exc
+
+
+class NativeTemplate(NativeTopology):
+    tag = "tdflowtemplate"
+    input_counts = TEMPLATE_INPUT_COUNTS
+    defaults = TEMPLATE_DEFAULTS
+
+    def snapshot(self, parent, paths=()):
+        root, flags, comment = self._root(parent)
+        direct = root.children
+        allowed = set(paths)
+        if len(direct) > 1 or any(op.path not in allowed or op.OPType != "baseCOMP" for op in direct):
+            raise _ineligible()
+        nested = direct[0].children if direct else []
+        if len(nested) > 3 or any(op.path not in allowed or op.isCOMP for op in nested):
+            raise _ineligible()
+        if any(len(op.outputConnectors) != 1 for op in nested):
+            raise _ineligible()
+        return dict(parent=parent, parent_id=self.parent_id, parent_flags=flags, parent_comment=comment,
+                    template=True, **self._network([*direct, *nested], nested=True))
+
+    def matches(self, expected, stack):
+        try:
+            return self.adapter.group_stack() == stack and self.snapshot(expected["parent"], expected["nodes"]) == expected
+        except Exception:
+            return False

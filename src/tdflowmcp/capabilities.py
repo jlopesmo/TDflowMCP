@@ -104,6 +104,12 @@ CATALOG: Tuple[Cap, ...] = (
     Cap("undo_topology", "undo", "Undo a reviewed disposable topology", ("tdflow_undo_topology",),
         ("read", "update", "delete"), setting="topology_evaluation",
         note="Requires the exact group audit sequence, current grants and verified live topology."),
+    Cap("instantiate_template", "create", "Instantiate a reviewed stock component template",
+        ("tdflow_instantiate_template",), ("read", "create", "update", "delete"), approval="always",
+        setting="template_evaluation", note="Two versioned recipes in an independently enrolled empty disposable Base COMP."),
+    Cap("undo_template", "undo", "Undo a reviewed stock component template", ("tdflow_undo_template",),
+        ("read", "update", "delete"), setting="template_evaluation",
+        note="Requires the exact template group audit sequence, current grants and verified live state."),
     Cap("wire", "edit", "Wire and unwire operators", ("tdflow_connect", "tdflow_disconnect"), ("update", "read")),
     Cap("dat_data", "edit", "Write text of data DATs", ("tdflow_set_dat_text",), ("update",),
         note="Table and Text DATs the user tagged 'tdflowdata'."),
@@ -205,7 +211,7 @@ def _inactive(cap: Cap, f: dict) -> bool:
     return f["active"] is not None and any(t not in f["active"] for t in cap.tools)
 
 
-EVALUATION_SETTINGS = frozenset({"scalar_evaluation", "topology_evaluation"})
+EVALUATION_SETTINGS = frozenset({"scalar_evaluation", "topology_evaluation", "template_evaluation"})
 
 
 def _visible_catalog(facts):

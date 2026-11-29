@@ -12,7 +12,7 @@ from tdflowmcp.identity import Identity
 from tdflowmcp.policy import Policy, Target
 from tdflowmcp.store import AuditUnavailable, Store
 from tdflowmcp.tools import core_registry
-from tdflowmcp.topology import FACTORY_FLAGS, compile_plan
+from tdflowmcp.topology import CONFIG_DEFAULTS, FACTORY_FLAGS, compile_plan
 
 
 PARENT = "/project1/demo"
@@ -22,6 +22,8 @@ PLAN = {"parent": PARENT, "nodes": [{"name": "plate", "type": "constantTOP"},
 
 
 class GraphAdapter:
+    defaults = CONFIG_DEFAULTS
+
     def __init__(self):
         self.topology = self
         self.state = {"parent": PARENT, "parent_id": 10, "parent_flags": dict(FACTORY_FLAGS), "parent_comment": "",
@@ -49,7 +51,7 @@ class GraphAdapter:
         if step["kind"] == "create":
             targets.append(Target("create", step["path"], op_type=step["type"]))
         elif step["kind"] == "configure":
-            targets.append(Target("update", step["path"], change="param", param="opacity"))
+            targets.extend(Target("update", step["path"], change="param", param=name) for name in step["values"])
         else:
             targets.append(Target("update", step["dst"], change="wire"))
         return None, step, Resolution(targets)
@@ -58,15 +60,17 @@ class GraphAdapter:
         kind = step["kind"]
         audit = {}
         if kind == "create":
-            colors = dict(colorr=1.0, colorg=1.0, colorb=1.0, alpha=1.0)
             self.state["nodes"][step["path"]] = {"id": 100 + len(self.stack), "type": step["type"],
-                "values": colors if step["type"] == "constantTOP" else {"opacity": 1.0},
+                "values": dict(self.defaults.get(step["type"], {})),
                 "position": [step["x"], step["y"]], "comment": "", "flags": dict(FACTORY_FLAGS)}
         elif kind == "configure":
-            self.state["nodes"][step["path"]]["values"].update(step["values"])
-            audit.update(path=step["path"], prev={"opacity": {"value": 1.0, "mode": "CONSTANT"}})
+            node_values = self.state["nodes"][step["path"]]["values"]
+            audit.update(path=step["path"], prev={name: {"value": node_values[name], "mode": "CONSTANT"}
+                                                 for name in step["values"]})
+            node_values.update(step["values"])
         else:
             self.state["wires"].append([step[key] for key in ("src", "src_index", "dst", "dst_index")])
+            self.state["wires"].sort()
         self.stack.insert(0, label)
         if kind == "configure":
             kind = "set_params"
