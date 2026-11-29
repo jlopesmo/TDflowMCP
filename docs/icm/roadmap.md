@@ -138,7 +138,7 @@ Dev1 uses a separate disposable launch opt-in and two fixed stock recipe version
 
 The owner approved dev3 disposable evaluation on 2026-11-29. Fixed and configurable TOP and SOP patterns passed packaged output and recovery checks through the existing template, topology and layout paths. [Dev3 evidence](validation-index.md#v1100dev3-procedural-patterns)
 
-The owner approved dev4 gated component interface development and disposable evaluation on 2026-11-29. Verify TOP first and confirm CHOP and SOP through native consumers. GLSL, executable effects and production enrollment retain separate approval gates. [Dev4 scope](../milestones/v1.10-creative-workflows.md#dev4-improved-component-interfaces)
+The owner approved dev4 gated component interface development and disposable evaluation on 2026-11-29. TOP, CHOP and SOP passed native consumer checks and exact recovery, with both live clients and all earlier packaged regressions verified. GLSL, executable effects and production enrollment retain separate approval gates. [Dev4 evidence](validation-index.md#v1100dev4-component-interfaces)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
