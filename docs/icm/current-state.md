@@ -473,3 +473,7 @@ The owner approved gated development and disposable evaluation of improved compo
 The clean dev4 evaluation binary passed **192/192** component interface checks. It builds versioned TOP, CHOP and SOP interfaces with native named ports and documented controls. The passive interface view also works on existing components with authoring disabled. Both live clients independently inspected and operated a public control, then recovered the interface and the preceding empty network. [Package and benchmark evidence](validation-index.md#v1100dev4-component-interfaces)
 
 The same binary passed all earlier creative workflow suites and all 15 other packaged regressions on Windows TouchDesigner 2025.32440. The evaluation artifact is local to `dev`. [Packaged regression evidence](validation-index.md#dev4-packaged-regressions)
+
+### v1.10.0.dev5 source-only GLSL
+
+The owner approved offline GLSL development and disposable evaluation. A smoke package verified the existing draft workspace with both stock pixel shader interfaces, exact source and interface review, static diagnostics and an inactive native graph on Windows TouchDesigner 2025.32440. The separate native compilation and execution proposal is pending. [Dev5 evidence](validation-index.md#v1100dev5-source-only-glsl) · [Native proposal](../decisions/0028-disposable-native-glsl-evaluation.md)

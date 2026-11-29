@@ -126,12 +126,13 @@ def core_registry() -> Registry:
     r = Registry()
     T = r.register
     draft_labels = {
-        "guide": ("Script draft guide", "Discover supported Script CHOP, SOP and TOP offline templates and limits."),
-        "list": ("List Script drafts", "List review metadata for drafts accessible with your separate draft read grant."),
-        "get": ("Read Script draft", "Read exact source, syntax diagnostics and the bounded previous-revision diff."),
-        "create": ("Create Script draft", "Store a new offline source proposal under a scope. The intended target is a label."),
-        "revise": ("Revise Script draft", "Replace your draft's source using its exact current revision and SHA-256."),
-        "submit": ("Submit Script draft", "Submit your exact current revision for owner review of offline text."),
+        "guide": ("Offline draft guide", "Browse Script templates and GLSL_TOP pixel shader recipes, interfaces and limits."),
+        "list": ("List offline drafts", "List review metadata for drafts accessible with your separate draft read grant."),
+        "get": ("Read offline draft", "Read exact source, static diagnostics, interface metadata and the bounded diff."),
+        "create": ("Create offline draft", "Store source under a scope. For GLSL_TOP choose a recipe name and version, "
+                   "and omit source to start from the stock example. The intended target is descriptive."),
+        "revise": ("Revise offline draft", "Replace source using its exact current revision and SHA-256."),
+        "submit": ("Submit offline draft", "Submit the exact current revision for owner review of offline source."),
     }
     for action, name in DRAFTS.TOOL_NAMES.items():
         title, description = draft_labels[action]

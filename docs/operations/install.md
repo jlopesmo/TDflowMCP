@@ -132,6 +132,12 @@ In a fresh disposable Windows TouchDesigner 2025.32440 project, create an empty 
 2. Inspect the public interface with `tdflow_get_operator` and `interface: true`. If the owner approves the proposed control link, apply the exact `control_setup` request returned by the construction. The owner connects the component to its caller and consumer in TouchDesigner.
 3. Operate its public control using `tdflow_set_parameters` on the component. To recover construction, undo later control changes, remove caller connections and undo the approved link first. Pass the original `group_audit_seq` to `tdflow_undo_template`. [Interface decision](../decisions/0026-reviewed-component-interfaces.md)
 
+### Source-only GLSL in v1.10.0.dev5
+
+In the disposable evaluation project, grant the agent temporary read, author and submit access in **Drafts**. Request `tdflow_script_draft_guide` for `GLSL_TOP`, then create a draft based on `color_transform` or `two_input_crossfade` version `1`. The guide shows the input order, output, uniform controls and a reference pixel for each stock example.
+
+Review the exact source and interface hashes in the paired dashboard. A revision clears its review. Copy the approved source and checksum manifest as text for offline handoff. Native compilation and execution require a separate decision. [GLSL draft decision](../decisions/0027-source-only-glsl-drafts.md)
+
 **If Codex does not connect.**
 - *Installed Agents* says `Codex (too old)`: the Codex VS Code extension is older than 26.1117. Update it, then pulse
   Connect Agent again.

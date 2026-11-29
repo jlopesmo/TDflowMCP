@@ -140,6 +140,8 @@ The owner approved dev3 disposable evaluation on 2026-11-29. Fixed and configura
 
 The owner approved dev4 gated component interface development and disposable evaluation on 2026-11-29. TOP, CHOP and SOP passed native consumer checks and exact recovery, with both live clients and all earlier packaged regressions verified. GLSL, executable effects and production enrollment retain separate approval gates. [Dev4 evidence](validation-index.md#v1100dev4-component-interfaces)
 
+The owner approved dev5 source-only GLSL on 2026-11-29. The first evaluation uses two stock pixel shader contracts in the offline workspace. Native GLSL compilation and execution remain a separate proposed decision. The release assessment records the outstanding scope, compatibility and release authorizations. [Dev5 evidence](validation-index.md#v1100dev5-source-only-glsl) · [Native proposal](../decisions/0028-disposable-native-glsl-evaluation.md) · [Release readiness](../milestones/v1.10-release-readiness.md)
+
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
 The owner ran the hands-on check on `1.0.1rc1` and reported it passed ([Issue #3](https://github.com/jlopesmo/TDflowMCP/issues/3#issuecomment-7175371704)): OpenAI Codex selected, Connect Agent approved, the Codex chat in VS Code returned `tdflow_whoami`, TouchDesigner showed `Agent Connected — Ready` and `Codex 0.171.0`. Decided:

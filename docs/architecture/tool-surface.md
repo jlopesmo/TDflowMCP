@@ -172,4 +172,10 @@ The disposable `tdflow_instantiate_template` recipes `top_image_interface`, `cho
 | `tdflow_script_draft_revise` | Original author, draft author and read, exact id, revision and SHA-256, and new source. Resets the review state. |
 | `tdflow_script_draft_submit` | Original author, draft submit and read, and an exact current revision with valid offline syntax. |
 
-The paired dashboard under **Script drafts** owns grants, exact offline decisions, explicit text copy and confirmed draft discard. The agent tool surface offers no approval, discard or Script graph operation. These tools use the dedicated offline resolver and are unavailable inside Code Mode. [Milestone](../milestones/v1.7-offline-script-drafts.md)
+The paired dashboard under **Drafts** owns grants, exact offline decisions, explicit text copy and confirmed draft discard. The agent tool surface offers no approval, discard or Script graph operation. These tools use the dedicated offline resolver and are unavailable inside Code Mode. [Milestone](../milestones/v1.7-offline-script-drafts.md)
+
+### Source-only GLSL drafts
+
+Use `tdflow_script_draft_guide` with `family: GLSL_TOP`. `tdflow_script_draft_create` accepts `recipe: {"name":"color_transform","version":1}` or `two_input_crossfade` at version 1. Omitting `source` uses the exact stock example. The recipe pins its 2D input order, RGBA output and float uniforms. Revision requests change only source and use the usual current revision and source SHA-256. `static_ok` and `diagnostics` report the bounded recipe checks. [ADR-0027](../decisions/0027-source-only-glsl-drafts.md)
+
+The paired dashboard displays the source, interface, both SHA-256 values, diagnostics and diff. Approving or copying a GLSL revision requires the current `id`, `revision`, `sha256` and `interface_sha256`. The version 2 checksum manifest contains the interface and exact offline review. The declared interface may be compared with a readable component using `tdflow_get_operator` with `interface: true`. [Evaluation setup](../operations/install.md#source-only-glsl-in-v1100dev5)

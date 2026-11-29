@@ -40,7 +40,7 @@ CAP_LABELS = {CAP_MEMORY_REPO_WRITE: "Write task records into the linked reposit
 GROUPS = (
     ("inspect", "Inspection"), ("edit", "Editing"), ("create", "Operator creation"), ("delete", "Deleting"),
     ("code", "Python and code"), ("experiments", "Experiments"), ("undo", "Undo"), ("save", "Project saving"),
-    ("memory", "Project memory"), ("coord", "Multi-agent coordination"), ("drafts", "Offline Script drafts"),
+    ("memory", "Project memory"), ("coord", "Multi-agent coordination"), ("drafts", "Offline drafts"),
     ("protected", "Always protected"),
     ("future", "Not implemented"),
 )
@@ -64,17 +64,17 @@ class Cap:
 
 
 CATALOG: Tuple[Cap, ...] = (
-    Cap("draft_guide", "drafts", "See offline Script templates and limits",
+    Cap("draft_guide", "drafts", "See offline Script templates and GLSL recipes",
         (DRAFTS.TOOL_NAMES["guide"],), kind="identity"),
-    Cap("draft_read", "drafts", "Read offline Script drafts",
+    Cap("draft_read", "drafts", "Read offline drafts",
         tuple(DRAFTS.TOOL_NAMES[key] for key in ("list", "get")), ("read",), kind="draft",
-        note="Requires a temporary draft read grant in the Script drafts tab."),
-    Cap("draft_author", "drafts", "Create and revise offline Script drafts",
+        note="Requires a temporary draft read grant in the Drafts tab."),
+    Cap("draft_author", "drafts", "Create and revise offline drafts",
         tuple(DRAFTS.TOOL_NAMES[key] for key in ("create", "revise")), ("read",), kind="draft",
-        note="Requires temporary draft author and read grants in the Script drafts tab."),
-    Cap("draft_submit", "drafts", "Submit an exact offline Script revision for owner review",
+        note="Requires temporary draft author and read grants in the Drafts tab."),
+    Cap("draft_submit", "drafts", "Submit an exact offline revision for owner review",
         (DRAFTS.TOOL_NAMES["submit"],), ("read",), kind="draft",
-        note="Requires temporary draft submit and read grants in the Script drafts tab."),
+        note="Requires temporary draft submit and read grants in the Drafts tab."),
     # ---- inspection -------------------------------------------------------------------------------------------
     Cap("identity", "inspect", "See its own identity, role and permissions",
         ("tdflow_whoami", "tdflow_capabilities"), kind="identity",

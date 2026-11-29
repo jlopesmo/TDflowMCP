@@ -121,7 +121,9 @@
     draftView++;
     draftRecord = null;
     $("draft-details").hidden = true;
-    for (const id of ["draft-source", "draft-diff", "draft-title", "draft-meta", "draft-hash", "draft-diagnostic"]) {
+    $("draft-shader").hidden = true;
+    for (const id of ["draft-source", "draft-diff", "draft-title", "draft-meta", "draft-hash", "draft-diagnostic",
+      "draft-interface-hash", "draft-interface"]) {
       $(id).textContent = "";
     }
   }
@@ -138,9 +140,17 @@
     setText("draft-meta", [d.family, "Revision " + d.revision, d.state.replaceAll("_", " "), d.scope,
       d.intended_target ? "Intended target " + d.intended_target : "", "Author " + d.agent].filter(Boolean).join(" · "));
     setText("draft-hash", "SHA-256 " + d.sha256);
-    const diag = d.diagnostic || {};
-    setText("draft-diagnostic", d.syntax_ok ? "Offline syntax check passed" :
-      [diag.message, diag.line ? "Line " + diag.line : "", diag.column ? "Column " + diag.column : ""].filter(Boolean).join(" · "));
+    const diagnostic = row => [row.message, row.line ? "Line " + row.line : "",
+      row.column ? "Column " + row.column : ""].filter(Boolean).join(" · ");
+    if (d.interface) {
+      $("draft-shader").hidden = false;
+      setText("draft-interface-hash", "Interface SHA-256 " + d.interface_sha256);
+      $("draft-interface").textContent = JSON.stringify({ recipe: d.recipe, ...d.interface }, null, 2);
+      setText("draft-diagnostic", d.static_ok ? "Static recipe checks passed. Native compilation unverified." :
+        d.diagnostics.map(diagnostic).join(" · "));
+    } else {
+      setText("draft-diagnostic", d.syntax_ok ? "Offline syntax check passed" : diagnostic(d.diagnostic || {}));
+    }
     $("draft-source").textContent = d.source;
     $("draft-diff").textContent = d.diff.lines.join("") + (d.diff.truncated ? "\nDiff truncated." : "") ||
       "No previous revision";
@@ -156,7 +166,7 @@
     const [r, a] = await Promise.all([api("GET", "/api/script-drafts"), api("GET", "/api/agents")]);
     if (view !== draftView || tab !== "drafts" || !csrf) return;
     if (!r.ok || !r.data) { setText("draft-status", why(r)); return; }
-    setText("draft-warning", r.data.warning);
+    setText("draft-warning", [r.data.warning, r.data.glsl_warning].filter(Boolean).join(" "));
     const choices = $("draft-choice"), agents = $("draft-agent"), grants = $("draft-grants");
     choices.replaceChildren(new Option("Select a draft", ""), ...r.data.drafts.map(d =>
       new Option(d.family + " · " + d.title + " · r" + d.revision, d.id)));
@@ -190,19 +200,24 @@
     if (r.ok) refreshDrafts();
   }
 
+  function reviewedDraftIdentity(record) {
+    const { id, revision, sha256, interface_sha256 } = record;
+    return interface_sha256 ? { id, revision, sha256, interface_sha256 } : { id, revision, sha256 };
+  }
+
   async function draftDecision(decision) {
     if (!draftRecord || draftRecord.state !== "pending_offline") return;
-    const { id, revision, sha256 } = draftRecord;
+    const exact = reviewedDraftIdentity(draftRecord);
     clearDraftView();
-    const r = await api("POST", "/api/script-drafts/decide", { id, revision, sha256, decision });
+    const r = await api("POST", "/api/script-drafts/decide", { ...exact, decision });
     setText("draft-status", r.ok ? "Offline review recorded." : why(r));
     refreshDrafts();
   }
 
   async function copyDraft(kind) {
     if (!draftRecord || draftRecord.state !== "approved_offline") return;
-    const { id, revision, sha256 } = draftRecord, view = draftView;
-    const r = await api("POST", "/api/script-drafts/copy", { id, revision, sha256 });
+    const exact = reviewedDraftIdentity(draftRecord), view = draftView;
+    const r = await api("POST", "/api/script-drafts/copy", exact);
     if (view !== draftView || tab !== "drafts" || !csrf) return;
     if (!r.ok || !r.data) { setText("draft-status", why(r)); showDraft(); return; }
     try {

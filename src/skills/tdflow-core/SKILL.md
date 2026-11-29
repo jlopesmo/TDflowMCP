@@ -2,7 +2,7 @@
 name: tdflow-core
 description: Use when working in a TouchDesigner project through the TDflowMCP MCP server (tools named tdflow_*). Covers checking identity and scope first, reporting what you may do (tdflow_capabilities), reading before changing, small audited changes, verified undo, resuming and handing over tasks through project memory, the kill switch, denials and what never to do without the user.
 metadata:
-  tdflow-skill-version: "1.19"
+  tdflow-skill-version: "1.20"
 ---
 
 # Working in TouchDesigner with TDflowMCP
@@ -213,12 +213,21 @@ every permission itself; nothing here grants access.
   sequence numbers, and leave notes for later with `tdflow_session_note` (they are redacted and audited).
 - `tdflow_session_list` shows your recent sessions if you need to pick up earlier work.
 
-## Offline Script drafts
+## Offline drafts
 
 Use the Script draft guide for CHOP, SOP and TOP callback templates. Draft permissions come from the
-owner's **Script drafts** dashboard tab. Use the draft list or get tool before revising, and give the
+owner's **Drafts** dashboard tab. Use the draft list or get tool before revising, and give the
 exact revision and SHA-256 to revise or submit. Show offline syntax diagnostics and the previous
 revision diff when they help the owner review. Draft approval covers the text for review.
 Use the offline workspace throughout. Keep the draft source away from live operators, callback DATs,
 Code Mode and other execution tools. The owner can explicitly copy approved text and its checksum
 manifest. Manual activation can affect the host, including effects that graph Undo cannot reverse.
+
+For a TouchDesigner pixel shader, call `tdflow_script_draft_guide` with `family: GLSL_TOP`. Start from
+`color_transform` or `two_input_crossfade` at version 1. Use the documented 2D input order, RGBA output,
+uniform names and component control definitions. TouchDesigner supplies the default vertex stage's
+`vUV.st`, its 2D samplers and the version directive. Declare your recipe's float uniforms, and write
+the fragment output with `TDOutputSwizzle`. Static recipe checks cover source structure. Treat shader
+compilation and pixels as unverified. Use `tdflow_get_operator` with `interface: true` to inspect a
+prospective component when you have read access. The draft's interface is descriptive. Keep GLSL
+authoring and revision review in the offline tools.

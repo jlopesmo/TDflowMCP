@@ -91,7 +91,9 @@ Skill 1.12 explains how to map a network diagram's numbered markers to readable 
 - MCP client config drift: for a connection made by Connect Agent, the entry is re-checked a few seconds after the write, and Connect Agent or Repair Connection recomputes the plan (a changed port becomes an `update`). Otherwise drift is detected only from failed connections. TDflowMCP reads a client's configuration file only to plan a connection the user started.
 ## Offline Script drafting (bundled Skill 1.13)
 
-Configure the existing TDflowMCP connection and ask the owner to grant temporary draft permissions in **Script drafts**. The six offline tools cover discovery, creation, scoped reads, exact revision edits and submission for review. Keep draft source away from live callback DATs and execution tools. An owner review confirms the presented text and revision. [Offline tool contract](tool-surface.md#additive-offline-script-workspace-issue-26)
+Configure the existing TDflowMCP connection and ask the owner to grant temporary draft permissions in **Drafts**. The six offline tools cover discovery, creation, scoped reads, exact revision edits and submission for review. Keep draft source away from live callback DATs and execution tools. An owner review confirms the presented text and revision. [Offline tool contract](tool-surface.md#additive-offline-script-workspace-issue-26)
+
+Skill 1.20 adds TouchDesigner GLSL guidance for the same draft tools. Request `GLSL_TOP` recipes, choose the exact stock interface and use read-only component inspection where relevant. Revise source using the live draft revision and hash, then submit after static checks. Report shader compilation and image behavior as unverified in the offline workflow. [GLSL tool contract](tool-surface.md#source-only-glsl-drafts)
 
 ## Compact network inspection (bundled Skill 1.14)
 

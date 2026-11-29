@@ -47,6 +47,9 @@
     "tdflowmcp.engine": {
       "path": "src/tdflowmcp/engine.py"
     },
+    "tdflowmcp.glsl_drafts": {
+      "path": "src/tdflowmcp/glsl_drafts.py"
+    },
     "tdflowmcp.drafts": {
       "path": "src/tdflowmcp/drafts.py"
     },
