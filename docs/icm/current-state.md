@@ -477,3 +477,5 @@ The same binary passed all earlier creative workflow suites and all 15 other pac
 ### v1.10.0.dev5 source-only GLSL
 
 The owner approved offline GLSL development and disposable evaluation. A smoke package verified the existing draft workspace with both stock pixel shader interfaces, exact source and interface review, static diagnostics and an inactive native graph on Windows TouchDesigner 2025.32440. The separate native compilation and execution proposal is pending. [Dev5 evidence](validation-index.md#v1100dev5-source-only-glsl) · [Native proposal](../decisions/0028-disposable-native-glsl-evaluation.md)
+
+The clean dev5 binary passed **135/135** offline draft checks, including both real GLSL authoring sessions. The recipes document ordered TOP ports and component controls. The shared draft workspace verifies the source, interface and review hashes without native shader creation. [Packaged evaluation](validation-index.md#v1100dev5-source-only-glsl)

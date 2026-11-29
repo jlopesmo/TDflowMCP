@@ -7,7 +7,7 @@ metadata:
 
 # Working in TouchDesigner with TDflowMCP
 
-TDflowMCP skill version 1.19 (tool surface 1). This file is guidance. The TDflowMCP server enforces
+TDflowMCP skill version 1.20 (tool surface 1). This file is guidance. The TDflowMCP server enforces
 every permission itself; nothing here grants access.
 
 ## 1. Start every session with `tdflow_whoami`

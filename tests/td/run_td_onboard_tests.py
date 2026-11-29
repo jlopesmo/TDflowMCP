@@ -236,7 +236,8 @@ def main():
                       "harness": f"{out['harness']['passed']}/{out['harness']['total']}",
                       "failed": [t["name"] for t in in_td + H["tests"] if not t["ok"]], "errors": errs[:2],
                       "live": out["live"]}, indent=1))
+    return int(out["result"] != "pass")
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
