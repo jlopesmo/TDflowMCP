@@ -132,7 +132,7 @@ The v1.9.0 release candidate freezes dev3 at `79c81e3`. On 2026-11-28 the owner 
 
 ## v1.10 Creative Workflows
 
-The owner approved the first increment on 2026-11-28, and both hosted platforms verified the v1.9.0 downloads. Develop two reusable stock recipes with versioning, exact preview, construction, verification, recovery and benchmark evidence. Organization, procedural patterns, interfaces and GLSL remain separate proposed increments. [Milestone and acceptance criteria](../milestones/v1.10-creative-workflows.md)
+The owner approved the first increment on 2026-11-28, and both hosted platforms verified the v1.9.0 downloads. Dev1 delivered two reusable stock recipes with versioning, exact preview, construction, verification, recovery and benchmark evidence. Procedural patterns, interfaces and GLSL remain separate proposed increments. [Milestone and acceptance criteria](../milestones/v1.10-creative-workflows.md)
 
 Dev1 uses a separate disposable launch opt-in and two fixed stock recipe versions. Packaged template checks and both live client workflows passed. The owner approved scoped layout previews and reviewed position-only updates for dev2 disposable evaluation on 2026-11-29. Later increments retain separate approval gates. [Dev1 evidence](validation-index.md#v1100dev1-clean-evaluation) · [Dev2 scope](../milestones/v1.10-creative-workflows.md#dev2-automatic-network-organization)
 

@@ -46,6 +46,12 @@ EXPECTED_TOOLS = sorted(["tdflow_approval_status", "tdflow_capabilities", "tdflo
 SECRET_BODIES = []          # responses that legitimately contain a token (token creation): excluded from scans
 
 
+def expected_tools(version):
+    if version in ("1.9.0", "1.10.0.dev1"):
+        return EXPECTED_TOOLS
+    return sorted([*EXPECTED_TOOLS, "tdflow_preview_layout"])
+
+
 # ---- HTTP helpers ------------------------------------------------------------------------------
 def http(method, path, headers=None, body=b"", cookies=True):
     h = dict(headers or {})
@@ -192,17 +198,18 @@ def cp_enabled(data, pid):
                        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "h"}}})
     T("proto.legacy_initialize", st == 200 and j["result"]["protocolVersion"] == "2025-06-18"
       and j["result"]["serverInfo"]["name"] == "TDflowMCP")
+    expected = expected_tools(j["result"]["serverInfo"].get("version"))
     st, _, r = B.post({"jsonrpc": "2.0", "method": "notifications/initialized"})
     T("proto.notification_202", st == 202 and not r.get("body"))
     st, j, _ = B.rpc("tools/list")
     names = sorted(t["name"] for t in (j or {}).get("result", {}).get("tools", []))
-    T("proto.legacy_tools_list", names == EXPECTED_TOOLS, names=names)   # + tdflow_execute_script once Code Mode is on
+    T("proto.legacy_tools_list", names == expected, names=names)   # + tdflow_execute_script once Code Mode is on
     # modern era
     st, j, _ = B.rpc("server/discover", modern=True)
     T("proto.modern_discover", st == 200 and "2026-07-28" in j["result"]["supportedVersions"])
     st, j, _ = B.rpc("tools/list", modern=True)
     names = sorted(t["name"] for t in (j or {}).get("result", {}).get("tools", []))
-    T("proto.modern_tools_list", st == 200 and j["result"]["resultType"] == "complete" and names == EXPECTED_TOOLS
+    T("proto.modern_tools_list", st == 200 and j["result"]["resultType"] == "complete" and names == expected
       and j["result"].get("ttlMs") == 0 and j["result"].get("cacheScope") == "private", names=names)
     st, j, _ = B.rpc("tools/list", modern=True, extra={"Mcp-Method": "tools/call"})
     T("proto.modern_header_mismatch", st == 400 and j["error"]["code"] == -32020)
@@ -711,13 +718,15 @@ def capabilities_flow(E):
     address, permission changes (preview, digest, explicit confirmation of more access, audit), and the cancellation of
     the agent's open approvals. Returns the agent the TouchDesigner side checks next (native/web parity)."""
     B, C = MCP(TOKENS["B"]), MCP(TOKENS["C"])
-    bid, eid = B.call("tdflow_whoami").get("agent_id"), E.call("tdflow_whoami").get("agent_id")
+    builder = B.call("tdflow_whoami")
+    bid, eid = builder.get("agent_id"), E.call("tdflow_whoami").get("agent_id")
+    expected = set(expected_tools(builder.get("server_version"))) | {"tdflow_execute_script"}
     T("caps.READ_NEEDS_THE_PAIRED_SESSION", admin("GET", "/api/capabilities", csrf=False)["status"] == 401)
     r = admin("GET", "/api/capabilities")
     cv = base.jbody(r) or {}
     tools = {t for c in cv.get("catalog", []) for t in c.get("tools", [])}
-    T("caps.MATRIX_COVERS_EVERY_TOOL", r["status"] == 200 and set(EXPECTED_TOOLS) | {"tdflow_execute_script"} <= tools,
-      missing=sorted(set(EXPECTED_TOOLS) - tools))
+    T("caps.MATRIX_COVERS_EVERY_TOOL", r["status"] == 200 and expected <= tools,
+      missing=sorted(expected - tools))
     T("caps.FIVE_STATUSES", sorted(cv.get("legend", {}).values()) == sorted(
         ["Available", "Approval Required", "Denied", "Not Implemented", "Protected"]), legend=cv.get("legend"))
     by = {a["id"]: a for a in cv.get("agents", [])}
@@ -1153,7 +1162,7 @@ def main():
         tox_sha = hashlib.sha256(f.read()).hexdigest()
     if any(oslisteners.other_listeners(p, 0) for p in base.PORTS):
         print(json.dumps({"abort": "a test port is in use"}))
-        return
+        return 1
     results = {}
     for mode in ("mcp", "mcp_restart"):
         run_dir = os.path.join(top, mode)
@@ -1189,7 +1198,8 @@ def main():
     print(json.dumps({"result": out["result"], "in_td": f"{out['in_td']['passed']}/{out['in_td']['total']}",
                       "harness": f"{out['harness']['passed']}/{out['harness']['total']}", "failed": failed,
                       "errors": errs[:2]}, indent=1))
+    return int(out["result"] != "pass")
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
