@@ -17,7 +17,7 @@ CHILD_TOOLS = {"create": "tdflow_create_operator", "configure": "tdflow_set_para
 FACTORY_FLAGS = {"allowCooking": True, "bypass": False, "lock": False, "display": False, "render": False, "viewer": False}
 
 
-def compile_plan(args, *, input_counts=INPUT_COUNTS, config_defaults=CONFIG_DEFAULTS):
+def compile_plan(args, *, input_counts=INPUT_COUNTS, config_defaults=CONFIG_DEFAULTS, max_operations=12):
     parent = args["parent"]
     kinds = {}
     creates, configurations, wires = [], [], []
@@ -51,8 +51,8 @@ def compile_plan(args, *, input_counts=INPUT_COUNTS, config_defaults=CONFIG_DEFA
         wires.append({"kind": "wire", "parent": parent, "src": parent + "/" + src, "dst": parent + "/" + dst,
                       "src_index": si, "dst_index": di})
     steps = creates + configurations + wires
-    if len(steps) > 12:
-        raise ToolFailure("GROUP_LIMIT", "A topology plan supports at most 12 operations.")
+    if len(steps) > max_operations:
+        raise ToolFailure("GROUP_LIMIT", f"A topology plan supports at most {max_operations} operations.")
     return steps
 
 
@@ -86,12 +86,11 @@ class TopologyGroup(_Group):
     defaults = CONFIG_DEFAULTS
     approval_reason = "disposable topology evaluation requires one review of the complete ordered plan"
 
-    @property
-    def native(self):
+    def _native_for(self, parent):
         return self.adapter.topology
 
     def _snapshot(self, parent, paths=()):
-        return self.native.snapshot(parent)
+        return self._native_for(parent).snapshot(parent)
 
     def _child_tool(self, step):
         return CHILD_TOOLS.get(step.get("kind")) if isinstance(step, dict) else None
@@ -175,8 +174,8 @@ class TopologyGroup(_Group):
         return None
 
     def _dispatch(self, intent, index, step, before, stack, deadline, full):
-        topology = self.native
         parent = before["parent"]
+        topology = self._native_for(parent)
         effects = self._effects(step)
         child = dict(self.base, tool=self._child_tool(step), targets=[[t.action, t.path] for t in effects],
                      args_hmac=self.store.args_hmac(step), args_redacted=step)
@@ -239,7 +238,7 @@ class TopologyGroup(_Group):
         for later, earlier in zip(records, records[1:]):
             if later["detail"]["topology_before"] != earlier["detail"]["topology_after"]:
                 raise ToolFailure("UNDO_CONFLICT", "The recorded topology states are not consecutive.")
-        if not self.native.matches(state, stack):
+        if not self._native_for(state["parent"]).matches(state, stack):
             raise ToolFailure("UNDO_CONFLICT", "The verified topology or native history changed.")
         self._check_deadline(deadline)
         self._current()

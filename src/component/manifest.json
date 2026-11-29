@@ -35,6 +35,9 @@
     "tdflowmcp.topology": {
       "path": "src/tdflowmcp/topology.py"
     },
+    "tdflowmcp.patterns": {
+      "path": "src/tdflowmcp/patterns.py"
+    },
     "tdflowmcp.templates": {
       "path": "src/tdflowmcp/templates.py"
     },

@@ -192,7 +192,7 @@ def _jsonable(v):
 
 class TDAdapter(Adapter):
     def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None, topology_root="", topology_tools=None,
-                 template_root="", layout_root=""):
+                 template_root="", layout_root="", pattern_root=""):
         self.comp = comp
         self._custom_runtime = secrets.token_hex(16)
         self.root_fn = root_fn                   # current Projectroot (main thread)
@@ -204,12 +204,16 @@ class TDAdapter(Adapter):
         self._mem_cache = {}                     # (record name, text sha) -> parsed entry (review 9, F5b)
         self._group_targets = {path: int(o.id) for path in group_paths if (o := td.op(path)) is not None
                                and o.OPType == "constantTOP" and "tdflowgroup" in o.tags}
-        self._group_manifest = group_manifest if group_paths or topology_root or template_root or layout_root else None
+        self._group_manifest = group_manifest if group_paths or topology_root or template_root or layout_root or pattern_root else None
         self.topology_tools = topology_tools
         self.topology = topology.NativeTopology(self, topology_root)
         self.templates = topology.NativeTemplate(self, template_root)
+        self.patterns = topology.NativePattern(self, pattern_root)
         self.layout = topology.NativeLayout(self, layout_root)
         self.refresh_protected()
+
+    def template_native(self, parent):
+        return self.patterns if parent == self.patterns.root else self.templates
 
     # ---- protection registry (§3.4: registration, tags for discovery only) --------------------
     def _fresh(self):
@@ -1774,7 +1778,10 @@ class TDAdapter(Adapter):
     def undo(self, record, snapshot=None):
         if record["detail"].get("topology_after") is not None:
             detail = record["detail"]
-            adapter = self.templates if detail["topology_after"].get("template") else self.topology
+            state = detail["topology_after"]
+            if state.get("pattern"):
+                return self.patterns.undo(detail)
+            adapter = self.templates if state.get("template") else self.topology
             return adapter.undo(detail)
         d = record["detail"]
         if d.get("layout_after") is not None:

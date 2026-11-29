@@ -229,17 +229,24 @@ def core_registry() -> Registry:
            obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
                ["group_audit_seq"]), ("read", "update", "delete"), "undo_topology", "undo_topology"))
     T(Tool("tdflow_instantiate_template", "Preview and instantiate a versioned stock component",
-           "In the independently enrolled empty disposable Base COMP, preview a new Base COMP from "
-           "top_color_treatment or chop_signal_control, each at version 1. The owner reviews all paths, "
-           "constant controls and exact wires. Repeat the same arguments after approval. The verified result "
-           "names the instance, internal output and controls. Save group_audit_seq for recovery.",
+           "In the independently enrolled empty disposable Base COMP, build top_color_treatment or "
+           "chop_signal_control at version 1, or top_split_recombine or sop_transform_chain in a pattern "
+           "evaluation project. Pattern version 1 uses fixed defaults. Version 2 accepts recipe parameters and "
+           "horizontal or vertical layout. The owner reviews paths, constants, positions and exact wires. Repeat "
+           "the same arguments after approval. Save group_audit_seq for recovery.",
            obj({"parent": PATH, "name": node_name,
-                "recipe": {"type": "string", "enum": ["top_color_treatment", "chop_signal_control"]},
-                "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+                "recipe": {"type": "string", "enum": ["top_color_treatment", "chop_signal_control",
+                                                        "top_split_recombine", "sop_transform_chain"]},
+                "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+                "direction": {"type": "string", "enum": ["horizontal", "vertical"]},
+                "parameters": obj({"branch_opacities": {"type": "array", "minItems": 2, "maxItems": 3,
+                                                          "items": {"type": "number", "minimum": 0, "maximum": 1}},
+                                   "stages": {"type": "integer", "minimum": 1, "maximum": 4},
+                                   "translate_x": {"type": "number", "minimum": 0, "maximum": 1}}, [])},
                ["parent", "name", "recipe", "version"]), ("read", "create", "update", "delete"),
            "instantiate_template", "instantiate_template"))
     T(Tool("tdflow_undo_template", "Undo a reviewed template instantiation",
-           "Restore the durable completed prefix in reverse order using the exact template group audit sequence. "
+           "Restore the durable completed prefix in reverse order using the exact template or pattern group audit sequence. "
            "Current inverse grants, component state and native undo history must match.",
            obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
                ["group_audit_seq"]), ("read", "update", "delete"), "undo_template", "undo_template"))

@@ -132,12 +132,16 @@ class TDflowMCPExt:
         template_root = os.environ.get("TDFLOW_TEMPLATE_EVALUATION", "")
         self._template_root = template_root if (self.td_build == "2025.32440" and sys.platform == "win32"
                                                 and re.fullmatch(r"/project1/[A-Za-z0-9_]{1,31}", template_root)) else ""
-        if not self._template_root:
-            self.active_tools = tuple(name for name in self.active_tools
-                                      if name not in ("tdflow_instantiate_template", "tdflow_undo_template"))
         layout_root = os.environ.get("TDFLOW_LAYOUT_EVALUATION", "")
         self._layout_root = layout_root if (self.td_build == "2025.32440" and sys.platform == "win32"
                                             and re.fullmatch(r"/project1/[A-Za-z0-9_]{1,31}", layout_root)) else ""
+        pattern_root = os.environ.get("TDFLOW_PATTERN_EVALUATION", "")
+        self._pattern_root = pattern_root if (self.td_build == "2025.32440" and sys.platform == "win32"
+                                              and pattern_root not in (self._template_root, self._topology_root, self._layout_root)
+                                              and re.fullmatch(r"/project1/[A-Za-z0-9_]{1,31}", pattern_root)) else ""
+        if not (self._template_root or self._pattern_root):
+            self.active_tools = tuple(name for name in self.active_tools
+                                      if name not in ("tdflow_instantiate_template", "tdflow_undo_template"))
         if not self._layout_root:
             self.active_tools = tuple(name for name in self.active_tools
                                       if name not in ("tdflow_apply_layout", "tdflow_undo_layout"))
@@ -461,7 +465,7 @@ class TDflowMCPExt:
         pol.approvals = True                     # Phase 2B: the dashboard is the approval surface
         self.tdops = self._m.tdops.TDAdapter(self.ownerComp, lambda: pol.root, lambda: None,
                                             self._group_paths, self.manifest, self._topology_root, self.registry,
-                                            self._template_root, self._layout_root)
+                                            self._template_root, self._layout_root, self._pattern_root)
         self.engine = self._m.engine.Engine(self.store, self.identity, pol, self.registry, self.tdops,
                                             self.active_tools, lambda: self.suspended,
                                             on_audit_failure=self._flag_audit_failure)

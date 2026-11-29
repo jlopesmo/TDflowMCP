@@ -457,3 +457,7 @@ The dev2 smoke build exposes read-only previews and separately gated reviewed po
 The clean dev2 evaluation artifact at `build/v1.10.0-dev2-reviewed/TDflowMCP.tox` passed **103/103** layout checks and the **169/169** dev1 template regression on Windows TouchDesigner 2025.32440. Real Claude Code and Codex each applied a reviewed layout, verified placement stability and recovered the original coordinates. [Clean package evidence](validation-index.md#v1100dev2-clean-package)
 
 All 15 existing packaged regression suites passed on the same binary. The evaluation remains on `dev` and the artifact is unpublished. [Packaged regression evidence](validation-index.md#v1100dev2-clean-package)
+
+### v1.10.0.dev3 procedural patterns
+
+The owner approved gated development and disposable evaluation. A fixed native TOP split and composite produced the expected pixel sample. A fixed SOP chain translated 400 points by 0.5 on X. Both probes restored the original empty parent through native undo on Windows TouchDesigner 2025.32440. [ADR-0025](../decisions/0025-bounded-procedural-patterns.md) · [Development evidence](validation-index.md#v1100dev3-procedural-patterns)

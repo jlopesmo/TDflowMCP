@@ -22,11 +22,15 @@ CHOP = dict(TOP, recipe="chop_signal_control")
 
 class TemplateAdapter(GraphAdapter):
     defaults = TEMPLATE_DEFAULTS
+    pattern = False
 
     def __init__(self):
         super().__init__()
         self.templates = self
         self.state["template"] = True
+
+    def template_native(self, parent):
+        return self
 
     def snapshot(self, parent, paths):
         state = super().snapshot(parent)

@@ -116,6 +116,14 @@ For reviewed moves, start a fresh disposable project with a Base COMP at `/proje
 2. Inspect the exact coordinates in the owner review. After approval, repeat the identical call.
 3. Save the returned `group_audit_seq`. Call `tdflow_undo_layout` with that sequence before making further edits when you want to restore the original layout. [Layout decision](../decisions/0024-reviewed-network-organization.md)
 
+### Procedural patterns in v1.10.0.dev3
+
+Create a fresh disposable Windows TouchDesigner 2025.32440 project with an empty Base COMP at `/project1/patterns` tagged `tdflowpattern`. Set `$env:TDFLOW_PATTERN_EVALUATION = '/project1/patterns'` in the process launch environment. Grant the evaluating agent scoped read, create, update and delete access to the enrolled network.
+
+1. Call `tdflow_instantiate_template` with the enrolled `parent`, a new instance `name`, and `recipe` `top_split_recombine` or `sop_transform_chain`. Version `1` uses fixed defaults. Version `2` accepts `parameters` and `direction` as described in the tool contract.
+2. Review the complete expanded graph, placement and constant values. After owner approval, repeat the identical call.
+3. Inspect the internal output and named controls. Save the `group_audit_seq` and call `tdflow_undo_template` with it when ready to restore the enrolled parent. [Pattern decision](../decisions/0025-bounded-procedural-patterns.md) · [Tool contract](../architecture/tool-surface.md#procedural-patterns)
+
 **If Codex does not connect.**
 - *Installed Agents* says `Codex (too old)`: the Codex VS Code extension is older than 26.1117. Update it, then pulse
   Connect Agent again.

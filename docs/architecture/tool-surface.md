@@ -140,6 +140,12 @@ Errors added in 2A: `MEMORY_UNAVAILABLE` (no, an uninitialised, or more than one
 
 `tdflow_apply_layout` takes the same fields plus `expected_sha256` from that preview. In the enrolled disposable project an owner reviews the exact position changes before the agent repeats the identical call. A verified response includes `group_audit_seq`. `tdflow_undo_layout` uses that sequence to restore original coordinates after checking current permissions and native state. [ADR-0024](../decisions/0024-reviewed-network-organization.md) · [Evaluation setup](../operations/install.md#automatic-network-organization-in-v1100dev2)
 
+## Procedural patterns
+
+`tdflow_instantiate_template` accepts `top_split_recombine` and `sop_transform_chain` at pattern version `1` or `2` in the enrolled pattern evaluation network. Version 1 uses the fixed graph and horizontal placement. Version 2 adds optional `direction` and `parameters`. TOP parameters accept `branch_opacities` with two or three numbers from `0` through `1`. SOP parameters accept `stages` from `1` through `4` and per-stage `translate_x` from `0` through `1`.
+
+The owner review gives the expanded construct, including computed positions and exact ports. Repeat the identical call after approval. The verified group receipt names the output, controls and layout. Use `tdflow_undo_template` with its `group_audit_seq` for recovery. [ADR-0025](../decisions/0025-bounded-procedural-patterns.md) · [Evaluation setup](../operations/install.md#procedural-patterns-in-v1100dev3)
+
 ## Conventions
 
 - **Versioning:** additive, backward-compatible changes (new optional arguments, new output fields) do not change `tool_surface_version`. Removing or renaming a tool, argument or field, or changing a meaning, bumps it.

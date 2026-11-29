@@ -6,6 +6,7 @@ import td
 from tdflowmcp.approvals import canonical_args
 from tdflowmcp.engine import ToolFailure
 from tdflowmcp.network_layout import MAX_EDGES, MAX_NODES
+from tdflowmcp.patterns import PATTERN_DEFAULTS, PATTERN_INPUT_COUNTS, PATTERN_MAX_NODES, PATTERN_MAX_WIRES, PATTERN_SIZE
 from tdflowmcp.templates import TEMPLATE_DEFAULTS, TEMPLATE_INPUT_COUNTS
 from tdflowmcp.topology import CHILD_TOOLS, CONFIG_DEFAULTS, FACTORY_FLAGS, INPUT_COUNTS
 
@@ -39,9 +40,14 @@ def _constant_parameters(op, names):
             raise _ineligible()
         if par.name in names:
             value = par.val
-            if par.style not in ("Float", "RGB", "RGBA") or type(value) not in (int, float) or not 0 <= value <= 1:
+            styles = ("XYZW",) if (op.OPType, par.name) == ("transformSOP", "tx") else ("Float", "RGB", "RGBA")
+            if par.style not in styles or type(value) not in (int, float) or not 0 <= value <= 1:
                 raise _ineligible()
             values[par.name] = float(value)
+        elif op.OPType == "transformSOP" and par.name in ("ty", "tz"):
+            # TouchDesigner clears isDefault on the entire Translate tuple when X changes.
+            if par.style != "XYZW" or par.val != 0.0 or par.default != 0.0:
+                raise _ineligible()
         elif not par.isDefault:
             raise _ineligible()
     if set(values) != set(names):
@@ -157,6 +163,8 @@ class NativeTemplate(NativeTopology):
     tag = "tdflowtemplate"
     input_counts = TEMPLATE_INPUT_COUNTS
     defaults = TEMPLATE_DEFAULTS
+    pattern = False
+    max_nested = 3
 
     def snapshot(self, parent, paths=()):
         root, flags, comment = self._root(parent)
@@ -165,18 +173,36 @@ class NativeTemplate(NativeTopology):
         if len(direct) > 1 or any(op.path not in allowed or op.OPType != "baseCOMP" for op in direct):
             raise _ineligible()
         nested = direct[0].children if direct else []
-        if len(nested) > 3 or any(op.path not in allowed or op.isCOMP for op in nested):
+        if len(nested) > self.max_nested or any(op.path not in allowed or op.isCOMP for op in nested):
             raise _ineligible()
         if any(len(op.outputConnectors) != 1 for op in nested):
             raise _ineligible()
-        return dict(parent=parent, parent_id=self.parent_id, parent_flags=flags, parent_comment=comment,
-                    template=True, **self._network([*direct, *nested], nested=True))
+        state = dict(parent=parent, parent_id=self.parent_id, parent_flags=flags, parent_comment=comment,
+                     template=True, **self._network([*direct, *nested], nested=True))
+        if self.pattern:
+            state["pattern"] = True
+        return state
 
     def matches(self, expected, stack):
         try:
             return self.adapter.group_stack() == stack and self.snapshot(expected["parent"], expected["nodes"]) == expected
         except Exception:
             return False
+
+
+class NativePattern(NativeTemplate):
+    tag = "tdflowpattern"
+    input_counts = PATTERN_INPUT_COUNTS
+    defaults = PATTERN_DEFAULTS
+    pattern = True
+    max_nested = PATTERN_MAX_NODES
+    max_wires = PATTERN_MAX_WIRES
+
+    def _network(self, children, *, nested=False):
+        result = super()._network(children, nested=nested)
+        if any((int(op.nodeWidth), int(op.nodeHeight)) != PATTERN_SIZE for op in children if not op.isCOMP):
+            raise _ineligible()
+        return result
 
 
 class NativeLayout(NativeTopology):
