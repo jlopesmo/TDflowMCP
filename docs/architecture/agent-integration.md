@@ -113,3 +113,5 @@ The v1.9 release candidate's Copy Agent Prompt also distinguishes scoped grouped
 ### Stock template tool discovery
 
 The v1.10.0.dev1 evaluation advertises template instantiation and recovery through MCP discovery and Capabilities only with its own launch opt-in. Use a template for its complete fixed recipe. Use ordinary calls for a different graph or a small edit, and approved Code Mode when bounded control flow serves the task. Present the exact template version and target to the owner, wait for review, and repeat the identical request. Save the returned group audit sequence before making further edits. [Template tool contract](tool-surface.md#disposable-stock-templates) · [ADR-0011](../decisions/0011-agent-integration-and-skills.md)
+
+The dev3 pattern profile advertises the same two tools under a separate disposable launch opt-in. Choose the fixed recipe by version 1 or supply the bounded settings and direction with version 2. The approval view expands these settings into the exact ordered operations and resulting placement. [Pattern tool contract](tool-surface.md#procedural-patterns)

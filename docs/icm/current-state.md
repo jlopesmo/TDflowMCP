@@ -460,4 +460,8 @@ All 15 existing packaged regression suites passed on the same binary. The evalua
 
 ### v1.10.0.dev3 procedural patterns
 
-The owner approved gated development and disposable evaluation. A fixed native TOP split and composite produced the expected pixel sample. A fixed SOP chain translated 400 points by 0.5 on X. Both probes restored the original empty parent through native undo on Windows TouchDesigner 2025.32440. [ADR-0025](../decisions/0025-bounded-procedural-patterns.md) · [Development evidence](validation-index.md#v1100dev3-procedural-patterns)
+The existing template tools build two stock procedural patterns in a separately enrolled disposable project on Windows TouchDesigner 2025.32440. Version 1 fixes the graph and horizontal placement. Version 2 supports two or three TOP branches or one to four SOP stages and horizontal or vertical placement. After the owner reviews the expanded graph, the server uses the existing topology execution and grouped recovery paths. [ADR-0025](../decisions/0025-bounded-procedural-patterns.md) · [Tool contract](../architecture/tool-surface.md#procedural-patterns)
+
+The clean evaluation package `build/v1.10.0-dev3/TDflowMCP.tox` passed **213/213** procedural pattern checks. A three-branch TOP produced the expected RGBA sample. The four-stage SOP translated 400 points by 2 on X. Both live clients reviewed a plan, instantiated and inspected it, confirmed stable placement and recovered the empty parent. All 24 benchmark trials verified native output and restoration. [Package and benchmark evidence](validation-index.md#v1100dev3-procedural-patterns)
+
+The same binary passed all 15 existing packaged regressions and the stock template and layout suites on the supported Windows runtime. The evaluation artifact is local to the `dev` checkout. [Packaged regression evidence](validation-index.md#dev3-packaged-regressions)

@@ -136,7 +136,7 @@ The owner approved the first increment on 2026-11-28, and both hosted platforms 
 
 Dev1 uses a separate disposable launch opt-in and two fixed stock recipe versions. Packaged template checks and both live client workflows passed. The owner approved scoped layout previews and reviewed position-only updates for dev2 disposable evaluation on 2026-11-29. Later increments retain separate approval gates. [Dev1 evidence](validation-index.md#v1100dev1-clean-evaluation) · [Dev2 scope](../milestones/v1.10-creative-workflows.md#dev2-automatic-network-organization)
 
-The owner approved dev3 on 2026-11-29. Verify fixed and bounded TOP and SOP patterns through the existing template, topology and layout paths before completing disposable evaluation. [Dev3 scope](../milestones/v1.10-creative-workflows.md#dev3-procedural-building-patterns)
+The owner approved dev3 disposable evaluation on 2026-11-29. Fixed and configurable TOP and SOP patterns passed packaged output and recovery checks through the existing template, topology and layout paths. Component interfaces, GLSL, executable effects and production enrollment require separate owner decisions. [Dev3 evidence](validation-index.md#v1100dev3-procedural-patterns)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
