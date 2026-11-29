@@ -20,6 +20,8 @@ def run(comp, ext, T, frames, until, checkpoint, result):
     yield from gate.enable(comp, until, "templates_enable")
     td.ui.undo.clear()
     if not os.environ.get("TDFLOW_TEMPLATE_EVALUATION"):
+        template_tools = {"tdflow_instantiate_template", "tdflow_undo_template"}
+        T("templates.native_tools_hidden_without_optin", not template_tools.intersection(ext.active_tools))
         yield checkpoint("templates_hidden", data)
         return
 

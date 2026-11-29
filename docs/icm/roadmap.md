@@ -134,7 +134,7 @@ The v1.9.0 release candidate freezes dev3 at `79c81e3`. On 2026-11-28 the owner 
 
 The owner approved the first increment on 2026-11-28, and both hosted platforms verified the v1.9.0 downloads. Develop two reusable stock recipes with versioning, exact preview, construction, verification, recovery and benchmark evidence. Organization, procedural patterns, interfaces and GLSL remain separate proposed increments. [Milestone and acceptance criteria](../milestones/v1.10-creative-workflows.md)
 
-Dev1 uses a separate disposable launch opt-in and two fixed stock recipe versions. The templates reuse the exact grouped plan and recovery path. The next proposed increment compares position-only network organization before deciding whether to enable native layout edits. [ADR-0023](../decisions/0023-versioned-stock-templates.md) · [Subsequent increment evaluation](../milestones/v1.10-creative-workflows.md#subsequent-increment-evaluation)
+Dev1 uses a separate disposable launch opt-in and two fixed stock recipe versions. Packaged template checks and both live client workflows passed. The next proposed increment compares read-only network organization previews before deciding whether to enable native layout edits. [Evaluation evidence](validation-index.md#v1100dev1-clean-evaluation) · [Subsequent increment evaluation](../milestones/v1.10-creative-workflows.md#subsequent-increment-evaluation)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 

@@ -443,3 +443,7 @@ The annotated `v1.9.0` tag points to PR #32's merge commit `c3beee3a1fdb57e71acb
 ### v1.10.0.dev1 stock templates
 
 The development source adds TOP color treatment and CHOP signal control recipes under a separate disposable launch gate. Targeted tests observed exact version and plan binding, policy denials before graph planning, partial recovery, receipt-failure audit quarantine and the final delivery check. A prototype on Windows TouchDesigner 2025.32440 produced the expected TOP pixels and recovered the original empty parent. [Dev1 validation](validation-index.md#v1100dev1-stock-template-development) · [ADR-0023](../decisions/0023-versioned-stock-templates.md)
+
+The clean evaluation build from `98a46d9` passed **169/169** template checks on Windows with TouchDesigner 2025.32440. Each recipe built and recovered at two distinct enrolled parents with matching native outputs. Real Claude Code and Codex each completed the approved plan, inspected all three child operators and restored the original empty parent. The local development artifact is `build/v1.10.0-dev1/TDflowMCP.tox`. [Evaluation receipts](validation-index.md#v1100dev1-clean-evaluation)
+
+Thirteen existing packaged regression suites passed. The grouped-read and offline draft suites each recorded a failed live Codex model check with zero MCP tool calls. The evaluation package remains disposable-only. [Packaged regression receipts](validation-index.md#v1100dev1-clean-evaluation)

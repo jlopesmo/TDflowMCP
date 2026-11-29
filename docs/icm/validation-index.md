@@ -866,3 +866,29 @@ The release documentation was merged through [PR #33](https://github.com/jlopesm
 - Targeted grouped, registry and protocol tests ran **90** tests with one skip. The independent local reviewer also ran **64** approval, capability and Code Mode tests. The review prompted explicit authorization of the outer parent before each native snapshot, terminal unknown audit handling for a receipt construction failure, and a registry classification assertion for the two additive tools.
 - The independent reviewer confirmed the fixes and ran **154** targeted checks with one skip. The terminal audit fault test verified eight known completed child steps, no fictitious failed step, zero remaining, suspension and durable quarantine.
 - Prototype native smoke observed one verified TOP instance and reverse recovery on Windows with TouchDesigner 2025.32440. Its output measured 256×256 RGBA with sample values near `(0.125, 0.25, 0.375, 0.5)`. The smoke fixture exposed a reused checkpoint name. The evaluation runner now uses distinct checkpoints for each family and requires receipts for both outputs.
+
+## v1.10.0.dev1 clean evaluation
+
+- Built `build/v1.10.0-dev1/TDflowMCP.tox` with `python -I -B tools/build_tox/build.py` from clean dev commit `98a46d9eec2b84eb7974823784eec50b263cdfa9`. The Windows TouchDesigner 2025.32440 manifest records source digest `b2d3fa7d8e14a22a886d9e926a12b784aebfa2c417a15320159b05fff3fe74cd` and binary SHA-256 `2c87a1199158ffb6f3c1d7d0384281d2c735eb4a73d80c7bbcbef54c20579725`, with `source_dirty: false`, zero embedded mismatches and `release: false`.
+- An independent workspace review recomputed the artifact hash and source digest from the packaged binary and Git blobs. The reviewer checked all 169 native template results, both client outcomes and all six benchmark medians against the exact artifact and observed receipts.
+- Standalone and bundled Python each ran **671 tests** and returned `OK`, with four and three skips respectively. The disposable browser suite passed **179/179**. Both JavaScript syntax checks passed, and the doc checker and secret scan reported zero findings. Windows and Ubuntu passed on the exact development source commit. [Source CI](https://github.com/jlopesmo/TDflowMCP/actions/runs/46206821601)
+- `python -I -B tests/td/run_td_templates.py --live-clients` passed **169/169** checks against the exact binary. The runner explicitly checked both native and MCP opt-in refusal after the first run exposed an empty native checklist in that fixture. The passing run also verified unchanged occupied paths, forward and inverse grant refusals, complete exact previews, two instances per recipe under distinct parents, named controls, connector indexes, recovery audit order and recovery after a pre-wiring failure with six completed steps.
+- The two TOP instances produced identical 256×256 outputs. The sampled RGBA was near `(0.125, 0.25, 0.375, 0.5)`. The two CHOP instances produced `chan1` with the sample `0.375`. Real Claude Code built, inspected and restored the TOP template. Real Codex did the same for CHOP. Each used a separate disposable client home and scoped fixture token.
+- The packaged regression batch passed 13 of 15 existing suites. MCP passed **103/103 + 298/298**, component authoring **35/35 + 187/187**, Setup **59/59 + 71/71**, gate and audit recovery **49/49 + 105/105**, memory **54/54 + 182/182**, onboarding **7/7 + 47/47**, Claude Code integration **90/90 + 83/83**, Codex integration **55/55 + 68/68**, topology **119/119**, network diagrams **43/43**, diagnostics **58/58**, scalar groups **137/137**, and native visuals **16/16**. Memory and visual reports were tied to the binary by the acceptance runner's pre-suite hash check. The other reports carried the binary hash.
+- Grouped-read efficiency passed **73/74** and offline drafts passed **105/106**. Both failures were live Codex model scenarios with zero MCP tool calls. The offline draft run verified both installed Codex engines over MCP transport. The template workflow verified a separate real Codex model run on the same binary.
+- During recovery, the four targeted source suites for templates, topology, protocol and grouped mutations ran **90 tests** and returned `OK` with one skip. The local v1.9.0 package check independently matched all five assets, both binary aliases and the ZIP to the recorded checksums. GitHub release metadata matched those hashes and both hosted download jobs reported success.
+
+### Matched template benchmarks
+
+The medians combine construction and recovery. Three trials per recipe and method used the same graph and constants. Request counts and response bytes cover the measured calls. Independent graph-check requests sat outside the timed interval. The fixture approved immediately and counted owner approvals. All 18 trials verified the graph and restored the empty parent.
+
+| Recipe | Method | Median elapsed ms | MCP calls | Response bytes | Owner approvals | Verified recoveries |
+|---|---|---:|---:|---:|---:|---:|
+| TOP | Individual | 1,482.0 | 16 | 6,764 | 0 | 3/3 |
+| TOP | Code Mode | 1,615.7 | 10 | 6,279 | 1 | 3/3 |
+| TOP | Template | 1,534.3 | 3 | 3,956 | 1 | 3/3 |
+| CHOP | Individual | 2,035.8 | 16 | 6,572 | 0 | 3/3 |
+| CHOP | Code Mode | 4,587.4 | 10 | 6,289 | 1 | 3/3 |
+| CHOP | Template | 4,383.6 | 3 | 3,534 | 1 | 3/3 |
+
+Templates used the fewest requests and response bytes for both recipes and added an exact plan approval. Individual calls had the lowest median elapsed time for both fixtures. The comparison measured immediate approvals and excluded time spent on a human review.

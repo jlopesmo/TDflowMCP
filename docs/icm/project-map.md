@@ -62,6 +62,7 @@ This map lists the repository's actual contents (Phase 1C). Planned directories 
 | `build/v1.9.0-dev1/` | Git-ignored v1.9 grouped-read development component and its provenance manifest | [v1.9 validation](validation-index.md#v19-agent-efficiency-development) |
 | `build/v1.9.0-dev2/` | Git-ignored v1.9 grouped-scalar development component and provenance manifest | [v1.9 milestone](../milestones/v1.9-agent-efficiency.md) |
 | `build/v1.9.0-dev3/` | Git-ignored v1.9 disposable topology evaluation component and provenance manifest | [v1.9 milestone](../milestones/v1.9-agent-efficiency.md) |
+| `build/v1.10.0-dev1/` | Git-ignored stock template evaluation component and provenance manifest | [Dev1 receipts](validation-index.md#v1100dev1-clean-evaluation) |
 | `dist/TDflowMCP-1.9.0-candidate-<commit>*/` and matching ZIP | Git-ignored v1.9 review package with a binary, clean-source provenance, install guide and checksums. A guide suffix identifies the reviewed guide revision when packaged separately | [Candidate evidence](validation-index.md#v190-release-candidate) |
 | `dist/TDflowMCP-1.9.0-c3beee3a1f/` and matching ZIP | Git-ignored clean tagged v1.9.0 package and checksums | [Tagged release](validation-index.md#v190-tagged-release) |
 | `docs/operations/release-notes-v1.9.0.md`, `docs/milestones/v1.10-creative-workflows.md` | v1.9 release notes and separate v1.10 development proposal | [Release preparation](../milestones/v1.9-agent-efficiency.md#release-preparation) |

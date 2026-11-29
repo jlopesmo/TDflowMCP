@@ -245,6 +245,7 @@ def main():
         instances = evaluation.evidence["instances"]
         check("different_readable_parents", len({(row["instance"]["path"], row["native_id"]) for row in instances}) == 4
               and len({row["parent"] for row in instances}) == 2)
+    check("all_planned_projects_produced_native_checks", all(run.get("tests") for run in runs))
     checks = [check for run in runs for check in run.get("tests", [])] + gate.H["tests"]
     errors = [err for run in runs for err in run.get("errors", [])]
     result = {"sha256": hashlib.sha256(tox.read_bytes()).hexdigest(), "version": a.get("component_version"),
@@ -252,7 +253,7 @@ def main():
     args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     failed = [entry for entry in checks if not entry["ok"]]
     print(json.dumps({"checks": len(checks), "failed": failed, "errors": errors}))
-    return 0 if all(run.get("tests") for run in runs) and not failed and not errors else 1
+    return 0 if not failed and not errors else 1
 
 
 if __name__ == "__main__":
