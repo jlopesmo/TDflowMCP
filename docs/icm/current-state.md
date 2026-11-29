@@ -486,4 +486,6 @@ Dev5 recorded **2,752 passing checks across 19 packaged suites**. Offline drafts
 
 The owner froze the feature scope at `7786188` and accepted ADR-0027. The v1.10.0 distribution may include the disposable profiles under their existing gates. The release compatibility claim is scoped to Windows with TouchDesigner 2025.32440 under a one-release waiver. The source is versioned at `1.10.0` on `dev`. The candidate and dev-to-main review are authorized. Promotion, tagging and publication await final owner approval. [Release decisions](../milestones/v1.10-release-readiness.md) · [Candidate checks](validation-index.md#v1100-release-candidate)
 
+The clean untagged candidate built at `178192a` passed all 19 packaged suites with **2,752 checks**, including real Claude Code and Codex. Independent reviews, candidate source CI and the local package verification passed. Draft PR #34 records the evidence and awaits final owner approval. The stable public download remains v1.9.0. [Exact candidate acceptance](validation-index.md#exact-candidate-packaged-acceptance) · [Release PR](https://github.com/jlopesmo/TDflowMCP/pull/34)
+
 Native GLSL evaluation was deferred to the next cycle. The v1.11 diagnostics, profiling, visual feedback and repair proposal awaits increment-specific approval. [v1.11 proposal](../milestones/v1.11-advanced-diagnostics.md)

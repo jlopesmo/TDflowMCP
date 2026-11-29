@@ -1022,3 +1022,42 @@ The runner verified each artifact's checksum before and after every suite. All s
 ## v1.10.0 release candidate
 
 The owner froze the feature scope at `7786188` and approved the v1.10.0-only compatibility waiver for Windows TouchDesigner 2025.32440. Candidate evidence requires a clean source commit and all 19 packaged suites on its exact binary. Latest-build native tests are waived. Tagged-source build, tagged acceptance and hosted download verification remain **not executed**. [Release decisions](../milestones/v1.10-release-readiness.md)
+
+- The untagged candidate was built in the clean canonical checkout at `178192a795363ae983c2c66d05d50c986464617c`, the direct child of the freeze. Windows TouchDesigner 2025.32440 reported zero embedded hash mismatches, default listener Off and no effect on other TouchDesigner processes. The source digest is `24dc4374b7c56a1b1be463525b917cb869e7615ee84be2bed1ffccef8278802a`. The candidate SHA-256 is `0dba627c86055c788a1684d056474d4cc88519551b5939d65c03e86bf2c52486`.
+- Build plans derived directly from the two Git objects confirmed that only the two version metadata values in `src/tdflowmcp/__init__.py` and the generated version display changed. Callbacks, tool definitions, other runtime modules, embedded DATs, tests and packaging logic matched the freeze.
+- The local archive `dist/TDflowMCP-1.10.0-candidate-178192a795.zip` contains the two identical binary copies, the untagged manifest, the exact committed installation guide and `SHA256SUMS`. Verification recomputed four checksum entries and read all five ZIP entries successfully. The ZIP SHA-256 is `ad81e74c69e5ccaa17a1b05854fbb4c85acd11eb2dceedcc2e282d39c9647a65`. The `SHA256SUMS` SHA-256 is `2ecc53a77dd2c77b4c77bd2f2aa786bc8a8d7c7aade71fde7ec6ba740322b3c2`.
+- Standalone and TouchDesigner-bundled Windows Python each ran **692 tests**, returning `OK` with four and three skips respectively. An earlier restricted invocation hit temporary-directory access errors. The normal-permission disposable runs passed without source changes. Headless Edge passed **179/179** Setup and dashboard checks.
+- Hosted Windows and Ubuntu passed documentation, secret scan and unit tests on the exact build commit. [Candidate source CI](https://github.com/jlopesmo/TDflowMCP/actions/runs/46317955998) · [Release PR #34](https://github.com/jlopesmo/TDflowMCP/pull/34)
+- Independent tools-disabled Claude Code and Codex reviews examined the candidate patch and release boundaries. The follow-ups verified the direct ancestry and packager evidence from the supplied comparison and found no binary blocker. The code review identified inconsistent onboarding links and interface grant wording. The stable README now points to the v1.9.0 guide until hosted v1.10.0 verification, and the release notes distinguish definition authoring from the separate expression approval and document recovery order. These corrections leave the candidate binary and archived install guide unchanged. Follow-up input digests are `1bfc9ae874377ddf0298284fccb561f0ad0196bf433ba94ef2bd402f53651127` for code and `98d7f2b4583d4866c7514b4c3059c94480c45c0be55fe57472e09fcae540c526` for security.
+
+### Exact candidate packaged acceptance
+
+The same Windows TouchDesigner 2025.32440 candidate passed **2,752 checks across all 19 suites** in serial disposable projects. The runner verified the candidate SHA-256 before and after each suite. For project memory and native visuals, the runner supplied the checksum verification because those receipts do not embed a binary digest.
+
+| Suite | Passed |
+|---|---:|
+| Offline Python and GLSL drafts | 135/135 |
+| Component interfaces | 192/192 |
+| Procedural patterns | 213/213 |
+| Network layout | 103/103 |
+| Stock templates | 169/169 |
+| MCP discovery and restart | 103/103 + 298/298 |
+| Topology and crash recovery | 119/119 |
+| v1.2 component authoring | 35/35 + 187/187 |
+| Setup | 59/59 + 71/71 |
+| Audit and restart | 49/49 + 105/105 |
+| Project memory | 54/54 + 182/182 |
+| Onboarding and bundled Skill | 7/7 + 47/47 |
+| Claude Code integration | 90/90 + 83/83 |
+| Codex integration | 55/55 + 68/68 |
+| Network diagrams | 43/43 |
+| Diagnostics | 58/58 |
+| Native visuals | 16/16 |
+| Scalar groups and crash recovery | 137/137 |
+| Grouped reads and comparison | 74/74 |
+
+Real Claude Code revised and submitted the color transform. Real Codex revised and submitted the two-input crossfade. Each used six MCP calls and reached revision 2. The browser and restart fixtures verified exact source and interface review. Native observations found no shader creation or graph changes. The separate integration suites also passed using Claude Code CLI 2.1.289 and Codex CLI 0.160.0 with VS Code extension engine 0.171.0-alpha.13.2.
+
+The first onboarding fixture exited with code 1 before reporting native checks or launching the live client. An isolated rerun of the exact same candidate passed all 54 onboarding checks and produced the live result `skill_version=1.20 expected_skill_version=1.20`. The initial and passing receipts are retained locally alongside the aggregate `.tmp/v110rc-acceptance/summary.json`.
+
+Draft PR #34 targets `main` from `dev`. The evidence commit adds documentation only to the exact build commit. Runtime inputs, tests, tools, workflow definitions and the archived `INSTALL.md` match build source `178192a`. Windows and Ubuntu passed the initial PR-head check. [Candidate PR CI](https://github.com/jlopesmo/TDflowMCP/actions/runs/46318322967) · [Release PR](https://github.com/jlopesmo/TDflowMCP/pull/34)

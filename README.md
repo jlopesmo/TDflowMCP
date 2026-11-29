@@ -27,7 +27,7 @@ Then, in TouchDesigner:
 3. Pulse **Copy Agent Prompt** and paste it into a **new** Claude Code or Codex chat. The agent verifies access with `tdflow_whoami` and awaits your task.
 4. Use **Open Dashboard → Capabilities** to review or change supported agent permissions.
 
-The browser dashboard is optional for initial setup. Keep TouchDesigner open and unminimized while an agent modifies the project. [Installation and security details](docs/operations/install.md).
+The browser dashboard is optional for initial setup. Keep TouchDesigner open and unminimized while an agent modifies the project. [v1.9.0 installation guide](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.9.0/INSTALL.md)
 
 ## v1.10.0 release candidate
 
