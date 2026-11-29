@@ -446,4 +446,4 @@ The development source adds TOP color treatment and CHOP signal control recipes 
 
 The clean evaluation build from `98a46d9` passed **169/169** template checks on Windows with TouchDesigner 2025.32440. Each recipe built and recovered at two distinct enrolled parents with matching native outputs. Real Claude Code and Codex each completed the approved plan, inspected all three child operators and restored the original empty parent. The local development artifact is `build/v1.10.0-dev1/TDflowMCP.tox`. [Evaluation receipts](validation-index.md#v1100dev1-clean-evaluation)
 
-Thirteen existing packaged regression suites passed. The grouped-read and offline draft suites each recorded a failed live Codex model check with zero MCP tool calls. The evaluation package remains disposable-only. [Packaged regression receipts](validation-index.md#v1100dev1-clean-evaluation)
+All 15 existing packaged regression suites passed on the same dev1 binary, including isolated reruns of grouped reads and offline drafts with both real clients. The template tools remain gated for disposable evaluation. [Packaged regression receipts](validation-index.md#v1100dev1-clean-evaluation)
