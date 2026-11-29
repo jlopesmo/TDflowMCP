@@ -1,6 +1,6 @@
 # ADR-0028 — Disposable native GLSL evaluation proposal
 
-**Status:** Proposed. The owner approved source-only GLSL drafts under [ADR-0027](0027-source-only-glsl-drafts.md). This proposal requests a separate decision for native compilation and execution in a disposable environment.
+**Status:** Proposed. On 2026-11-29 the owner deferred this evaluation to the v1.11 development cycle. Native compilation and execution require a separate decision. [Source-only workflow](0027-source-only-glsl-drafts.md) · [v1.11 proposal](../milestones/v1.11-advanced-diagnostics.md)
 
 ## Proposed first evaluation
 

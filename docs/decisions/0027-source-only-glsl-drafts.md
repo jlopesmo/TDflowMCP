@@ -1,6 +1,6 @@
 # ADR-0027 — Source-only GLSL drafts
 
-**Status:** Conditionally Accepted by the owner on 2026-11-29 for source-only development and disposable evaluation. Packaged review, native inactivity evidence, both real clients and independent reviews gate the evaluation. [Creative Workflows](../milestones/v1.10-creative-workflows.md#dev5-source-only-glsl-authoring)
+**Status:** Accepted by the owner on 2026-11-29 for the verified source-only workflow frozen at `7786188`. [Creative Workflows](../milestones/v1.10-creative-workflows.md#dev5-source-only-glsl-authoring) · [Release decisions](../milestones/v1.10-release-readiness.md)
 
 The source-only evaluation gates passed on Windows TouchDesigner 2025.32440. [Observed evidence](../icm/validation-index.md#v1100dev5-source-only-glsl)
 

@@ -481,3 +481,9 @@ The owner approved offline GLSL development and disposable evaluation. A smoke p
 The corrected dev5 binary `build/v1.10.0-dev5-verified/TDflowMCP.tox` passed **135/135** offline draft checks, including both real GLSL authoring sessions. The recipes document ordered TOP ports and component controls. The shared draft workspace verifies the source, interface and review hashes without native shader creation. [Packaged evaluation](validation-index.md#v1100dev5-source-only-glsl)
 
 Dev5 recorded **2,752 passing checks across 19 packaged suites**. Offline drafts, MCP discovery and restart, onboarding and diagnostics passed on the corrected binary. The remaining suites passed on the first clean binary with identical runtime modules. The corrected binary is available for disposable evaluation from `dev`. [Packaged regressions](validation-index.md#dev5-packaged-regressions) · [Release readiness](../milestones/v1.10-release-readiness.md)
+
+### v1.10.0 release preparation
+
+The owner froze the feature scope at `7786188` and accepted ADR-0027. The v1.10.0 distribution may include the disposable profiles under their existing gates. The release compatibility claim is scoped to Windows with TouchDesigner 2025.32440 under a one-release waiver. The source is versioned at `1.10.0` on `dev`. The candidate and dev-to-main review are authorized. Promotion, tagging and publication await final owner approval. [Release decisions](../milestones/v1.10-release-readiness.md) · [Candidate checks](validation-index.md#v1100-release-candidate)
+
+Native GLSL evaluation was deferred to the next cycle. The v1.11 diagnostics, profiling, visual feedback and repair proposal awaits increment-specific approval. [v1.11 proposal](../milestones/v1.11-advanced-diagnostics.md)

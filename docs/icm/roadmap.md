@@ -140,7 +140,11 @@ The owner approved dev3 disposable evaluation on 2026-11-29. Fixed and configura
 
 The owner approved dev4 gated component interface development and disposable evaluation on 2026-11-29. TOP, CHOP and SOP passed native consumer checks and exact recovery, with both live clients and all earlier packaged regressions verified. GLSL, executable effects and production enrollment retain separate approval gates. [Dev4 evidence](validation-index.md#v1100dev4-component-interfaces)
 
-The owner approved dev5 source-only GLSL on 2026-11-29. The two stock pixel shader contracts, exact source and interface reviews, and both live authoring sessions passed disposable evaluation on Windows TouchDesigner 2025.32440. Native GLSL compilation and execution remain a separate proposed decision. The release assessment records the outstanding scope, compatibility and release authorizations. [Dev5 evidence](validation-index.md#v1100dev5-source-only-glsl) · [Native proposal](../decisions/0028-disposable-native-glsl-evaluation.md) · [Release readiness](../milestones/v1.10-release-readiness.md)
+The owner approved dev5 source-only GLSL on 2026-11-29. The two stock pixel shader contracts, exact source and interface reviews, and both live authoring sessions passed disposable evaluation on Windows TouchDesigner 2025.32440. The owner froze scope at `7786188`, accepted ADR-0027 and approved public distribution of the existing disposable profiles and a v1.10.0-only compatibility waiver. Exact candidate acceptance and a dev-to-main PR precede the separate promotion decision. [Dev5 evidence](validation-index.md#v1100dev5-source-only-glsl) · [Release decisions](../milestones/v1.10-release-readiness.md)
+
+## v1.11 Advanced Diagnostics and Self-Correcting Workflows (Proposed)
+
+The owner deferred native GLSL compilation and execution from v1.10 to the next development cycle. The proposed increments cover scoped diagnosis, active performance profiling, stock-only native GLSL evaluation under ADR-0028, bounded visual feedback and verified repairs. Each active capability requires its own authorization and disposable evidence. [v1.11 proposal](../milestones/v1.11-advanced-diagnostics.md) · [Native GLSL proposal](../decisions/0028-disposable-native-glsl-evaluation.md)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 
