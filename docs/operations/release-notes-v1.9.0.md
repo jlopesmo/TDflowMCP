@@ -1,6 +1,6 @@
 # TDflowMCP v1.9.0 release notes
 
-**Status** · Approved for evaluation release by the owner on 2026-11-28. The feature scope is frozen at the verified `1.9.0.dev3` implementation.
+**Status** · Published for evaluation on 2026-11-28. The feature scope is frozen at the verified `1.9.0.dev3` implementation.
 
 ## Grouped operations
 
@@ -14,3 +14,7 @@ Use individual tools for a small edit or for several permitted constant values o
 ## Compatibility and limitations
 
 The verified runtime is **Windows with TouchDesigner 2025.32440**. The scalar and topology write pilots remain disposable-only. Existing approval gates govern executable effects. Native deadlines are cooperative. A claimed native operation may finish after the handler stops waiting. Guarded successes get a final authorization check before HTTP headers, and a later change can race with delivery already in progress. Inspect the durable execution record before retrying a withheld or uncertain write response. [ADR-0022](../decisions/0022-agent-efficiency.md#release-acceptance-request)
+
+## Downloads
+
+The versioned component and its compatibility alias have identical SHA-256 values. [Release assets](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.9.0) · [Independent verification](https://github.com/jlopesmo/TDflowMCP/actions/runs/46205484740)

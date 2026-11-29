@@ -435,3 +435,7 @@ Successful grouped receipts and existing guarded reads get a final handler-side 
 The frozen dev3 commit `79c81e3` passed Windows and Ubuntu source CI. The owner accepted ADR-0022 for that scope and its residual risks, approved the v1.9.0-only Windows TouchDesigner 2025.32440 waiver, and authorized PR #32 promotion and the release gates on 2026-11-28. [Release preparation](../milestones/v1.9-agent-efficiency.md#release-preparation)
 
 The untagged v1.9.0 candidate from clean source `e062b54` passed all 15 packaged suites on Windows with TouchDesigner 2025.32440. The local reviewed ZIP contains those tested bytes and the install guide from `73f9625`. Independent review confirmed the frozen runtime scope and package provenance. [Candidate evidence](validation-index.md#v190-release-candidate) · [PR #32](https://github.com/jlopesmo/TDflowMCP/pull/32)
+
+### v1.9.0 release
+
+The annotated `v1.9.0` tag points to PR #32's merge commit `c3beee3a1fdb57e71acb93031afce0c13ee5e49a`. The clean tagged build passed all 15 packaged suites on Windows with TouchDesigner 2025.32440. Grouped reads use the ordinary scoped read surface. Grouped scalar and topology mutations remain gated for disposable evaluation. GitHub-hosted Windows and Ubuntu verified the five public assets. The owner waived a newer TouchDesigner runtime check for v1.9.0 only. [Public release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.9.0) · [Release receipts](validation-index.md#v190-tagged-release)
