@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 ACTIONS = ("read", "create", "update", "delete", "execute")
@@ -55,6 +55,8 @@ SAFE_CREATE_TYPES = frozenset({
 # Owner D20: executable types that may be created **with the user's approval** (operator role; rule A1). They are
 # created inactive ("staged"); turning them on is itself an approval-gated change. Network, file-system and
 # Script operators stay outside (not approvable).
+INTERFACE_PORT_TYPES = frozenset({"inTOP", "outTOP", "inCHOP", "outCHOP", "inSOP", "outSOP"})
+
 APPROVABLE_CREATE_TYPES = frozenset({"executeDAT", "chopexecuteDAT", "datexecuteDAT", "opexecuteDAT",
                                      "parameterexecuteDAT", "panelexecuteDAT"})
 # Parameters that switch an executable operator on: changing them is classified as execute (D20).
@@ -69,7 +71,7 @@ PARAM_DENYLIST = ("extension*", "promoteextension*", "extname*", "reinitextensio
     f"ext{i}*" for i in range(10))                 # TD's internal names behind extension1.. (ext0object, ext0name…)
 PROTECTED_ROOTS = ("/sys", "/local", "/ui")
 ANCESTOR_FORBIDDEN_CHANGES = frozenset({"delete", "rename", "flags", "extension", "custom_parameters",
-                                        "component_output", "position"})
+                                        "stock_custom_parameters", "component_input", "component_output", "position"})
 MAX_DELETE_WITHOUT_APPROVAL = 50
 MAX_OPS_PER_CALL = 50
 # Capabilities: dedicated, owner-issued permissions that are not operator scopes (ADR-0013, owner D18). An
@@ -216,7 +218,9 @@ class Policy:
             return False, "G0", f"no grant allows {t.action} on this path"
         if t.action == "create":
             approvable = t.op_type in APPROVABLE_CREATE_TYPES and "execute" in role_actions
-            if t.op_type not in SAFE_CREATE_TYPES and not approvable:   # allowlist; network/file/script never qualify
+            managed_port = (t.op_type in INTERFACE_PORT_TYPES and t.change ==
+                            ("component_input" if t.op_type.startswith("in") else "component_output"))
+            if t.op_type not in SAFE_CREATE_TYPES and not approvable and not managed_port:
                 if t.op_type in ("scriptCHOP", "scriptSOP", "scriptTOP"):
                     return False, "G2", "Script operator lifecycle authoring is unavailable. Consider an approved expression or Execute DAT."
                 if t.op_type in APPROVABLE_CREATE_TYPES:                  # dogfood 2026-11-23: say what would work
@@ -228,6 +232,10 @@ class Policy:
         if t.action == "update" and t.param:
             if _name_denied(t.param, PARAM_DENYLIST) or all(_name_denied(t.param, g.param_denylist) for g in allows):
                 return False, "G3", f"parameter {t.param} is on the deny list"
+        if t.action == "update" and t.change == "stock_custom_parameters":
+            # Creating a constant definition on a fresh COMP has no executable dispatch. Preserve the
+            # authoring grant required by ordinary custom definitions. Actual links still need execute approval.
+            return self._grant_decision(agent, replace(t, action="execute"))
         return True, "G", ""
 
     def evaluate(self, agent: Optional[Agent], targets: Sequence[Target], approved: bool = False) -> Verdict:

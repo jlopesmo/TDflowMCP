@@ -113,7 +113,7 @@ CATALOG: Tuple[Cap, ...] = (
         note="Requires the exact group audit sequence, current grants and verified live topology."),
     Cap("instantiate_template", "create", "Instantiate a reviewed stock component template",
         ("tdflow_instantiate_template",), ("read", "create", "update", "delete"), approval="always",
-        setting="template_evaluation", note="Versioned stock templates and bounded patterns use their enrolled empty disposable Base COMP."),
+        setting="template_evaluation", note="Stock templates, patterns and component interfaces use their enrolled empty disposable Base COMP."),
     Cap("undo_template", "undo", "Undo a reviewed stock component template", ("tdflow_undo_template",),
         ("read", "update", "delete"), setting="template_evaluation",
         note="Requires the exact template group audit sequence, current grants and verified live state."),

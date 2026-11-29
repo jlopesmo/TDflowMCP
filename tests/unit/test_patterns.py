@@ -64,7 +64,7 @@ class PatternCompilerTests(unittest.TestCase):
 
 class PatternAdapter(TemplateAdapter):
     defaults = PATTERN_DEFAULTS
-    pattern = True
+    profile = "pattern"
 
 
 class PatternGroupTests(unittest.TestCase):
@@ -86,7 +86,7 @@ class PatternGroupTests(unittest.TestCase):
         return self.engine.call(self.token, name, args)["structuredContent"]
 
     def test_pattern_and_template_enrollment_are_distinct(self):
-        with patch.object(self.adapter, "pattern", False):
+        with patch.object(self.adapter, "profile", "template"):
             self.assertEqual(self.call(INSTANTIATE, dict(TOP, parent="/project1/outside"))["code"], "DENIED")
             self.assertEqual(self.call(INSTANTIATE, TOP)["code"], "GROUP_INELIGIBLE")
         legacy = dict(TOP, recipe="top_color_treatment")

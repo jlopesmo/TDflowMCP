@@ -22,7 +22,7 @@ CHOP = dict(TOP, recipe="chop_signal_control")
 
 class TemplateAdapter(GraphAdapter):
     defaults = TEMPLATE_DEFAULTS
-    pattern = False
+    profile = "template"
 
     def __init__(self):
         super().__init__()

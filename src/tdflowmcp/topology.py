@@ -107,14 +107,16 @@ class TopologyGroup(_Group):
         kind = step["kind"]
         if kind == "create":
             path = step["path"]
-            effect = (Target("delete", path, change="delete") if inverse else
-                      Target("create", path, op_type=step["type"], exists=False))
+            effect = Target("delete", path, change="delete") if inverse else self._create_effect(step)
             return [Target("read", path), effect]
         if kind == "configure":
             path = step["path"]
             return [Target("read", path), *(Target("update", path, change="param", param=name)
                                                    for name in step["values"])]
         return [Target("read", step["src"]), Target("read", step["dst"]), Target("update", step["dst"], change="wire")]
+
+    def _create_effect(self, step):
+        return Target("create", step["path"], op_type=step["type"], exists=False)
 
     def _plan_topology(self, parent, steps):
         deadline = self.clock() + PLAN_MS / 1000
@@ -210,7 +212,7 @@ class TopologyGroup(_Group):
                 if step["kind"] == "create":
                     paths.add(step["path"])
                 after = self._snapshot(parent, paths)
-                if (after != expected_after(before, after, step, self.defaults) or detail.get("stack") != [label, *stack]
+                if (after != self._expected_after(before, after, step) or detail.get("stack") != [label, *stack]
                         or self.adapter.group_stack() != [label, *stack]):
                     raise ValueError("Unverified topology or native history")
             except ToolFailure as exc:
@@ -226,6 +228,9 @@ class TopologyGroup(_Group):
 
         seq, next_stack, error, unknown = self._record_step(seq, label, child, link, stack, apply)
         return seq, next_stack, verified_state, error, unknown
+
+    def _expected_after(self, before, after, step):
+        return expected_after(before, after, step, self.defaults)
 
     def _check_recovery(self, records):
         deadline = self.clock() + PLAN_MS / 1000

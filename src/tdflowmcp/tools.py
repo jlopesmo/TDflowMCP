@@ -157,8 +157,9 @@ def core_registry() -> Registry:
                 "limit": {"type": "integer", "minimum": 1, "maximum": 200}}, ["path"]),
            ("read",), "read_children", "list_operators", read_only=True, idempotent=True))
     T(Tool("tdflow_get_operator", "Get operator", "Type, family, flags, inputs, outputs and errors of one operator. "
-           "Request connectors for scoped port indexes, peer connectors and a Base COMP's exposed Out operator.",
-           obj({"path": PATH, "connectors": {"type": "boolean"}}, ["path"]),
+           "Request connectors for scoped peer indexes. Request interface for a component's named ports, "
+           "custom control pages, descriptions and readable direct control links.",
+           obj({"path": PATH, "connectors": {"type": "boolean"}, "interface": {"type": "boolean"}}, ["path"]),
            ("read",), "read_path", "get_operator", read_only=True, idempotent=True))
     T(Tool("tdflow_list_operator_types", "Find operator types", "Search the local, TDflowMCP-supported operator "
            "catalog by family, exact or partial name, or purpose. Request guidance for selected parameter names, "
@@ -232,11 +233,14 @@ def core_registry() -> Registry:
            "In the independently enrolled empty disposable Base COMP, build top_color_treatment or "
            "chop_signal_control at version 1, or top_split_recombine or sop_transform_chain in a pattern "
            "evaluation project. Pattern version 1 uses fixed defaults. Version 2 accepts recipe parameters and "
-           "horizontal or vertical layout. The owner reviews paths, constants, positions and exact wires. Repeat "
+           "horizontal or vertical layout. Interface recipes top_image_interface, chop_signal_interface and "
+           "sop_geometry_interface use version 1 and a separate approval for the returned control setup call. "
+           "The owner reviews paths, controls, positions and exact wires. Repeat "
            "the same arguments after approval. Save group_audit_seq for recovery.",
            obj({"parent": PATH, "name": node_name,
                 "recipe": {"type": "string", "enum": ["top_color_treatment", "chop_signal_control",
-                                                        "top_split_recombine", "sop_transform_chain"]},
+                                                        "top_split_recombine", "sop_transform_chain", "top_image_interface",
+                                                        "chop_signal_interface", "sop_geometry_interface"]},
                 "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
                 "direction": {"type": "string", "enum": ["horizontal", "vertical"]},
                 "parameters": obj({"branch_opacities": {"type": "array", "minItems": 2, "maxItems": 3,
@@ -246,7 +250,7 @@ def core_registry() -> Registry:
                ["parent", "name", "recipe", "version"]), ("read", "create", "update", "delete"),
            "instantiate_template", "instantiate_template"))
     T(Tool("tdflow_undo_template", "Undo a reviewed template instantiation",
-           "Restore the durable completed prefix in reverse order using the exact template or pattern group audit sequence. "
+           "Restore the durable completed prefix in reverse order using the exact group audit sequence. "
            "Current inverse grants, component state and native undo history must match.",
            obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
                ["group_audit_seq"]), ("read", "update", "delete"), "undo_template", "undo_template"))
@@ -255,6 +259,7 @@ def core_registry() -> Registry:
     choice = obj({"name": {"type": "string", "maxLength": 32, "pattern": r"^[a-z][a-z0-9_]*$"},
                   "label": short_text}, ["name"])
     definition = obj({"name": custom_name, "label": short_text,
+                      "description": {"type": "string", "maxLength": 256},
                       "type": {"type": "string", "enum": ["float", "int", "toggle", "menu", "string", "pulse"]},
                       "default": {"type": ["boolean", "string", "number"], "maxLength": 512},
                       "range": {"type": "array", "minItems": 2, "maxItems": 2,

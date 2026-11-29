@@ -124,6 +124,14 @@ Create a fresh disposable Windows TouchDesigner 2025.32440 project with an empty
 2. Review the complete expanded graph, placement and constant values. After owner approval, repeat the identical call.
 3. Inspect the internal output and named controls. Save the `group_audit_seq` and call `tdflow_undo_template` with it when ready to restore the enrolled parent. [Pattern decision](../decisions/0025-bounded-procedural-patterns.md) · [Tool contract](../architecture/tool-surface.md#procedural-patterns)
 
+### Component interfaces in v1.10.0.dev4
+
+In a fresh disposable Windows TouchDesigner 2025.32440 project, create an empty Base COMP at `/project1/interfaces` tagged `tdflowinterface`. Set `$env:TDFLOW_INTERFACE_EVALUATION = '/project1/interfaces'` in the process launch environment. Give the evaluating operator scoped read, create, update and delete grants and the scoped execute grant required for custom definition authoring. The control link requires its own owner approval.
+
+1. Call `tdflow_instantiate_template` with version `1` and `top_image_interface`, `chop_signal_interface` or `sop_geometry_interface`. Review the exact definition, ports, internal wires and layout, then repeat the call after approval.
+2. Inspect the public interface with `tdflow_get_operator` and `interface: true`. If the owner approves the proposed control link, apply the exact `control_setup` request returned by the construction. The owner connects the component to its caller and consumer in TouchDesigner.
+3. Operate its public control using `tdflow_set_parameters` on the component. To recover construction, undo later control changes, remove caller connections and undo the approved link first. Pass the original `group_audit_seq` to `tdflow_undo_template`. [Interface decision](../decisions/0026-reviewed-component-interfaces.md)
+
 **If Codex does not connect.**
 - *Installed Agents* says `Codex (too old)`: the Codex VS Code extension is older than 26.1117. Update it, then pulse
   Connect Agent again.

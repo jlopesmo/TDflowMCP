@@ -38,6 +38,9 @@
     "tdflowmcp.patterns": {
       "path": "src/tdflowmcp/patterns.py"
     },
+    "tdflowmcp.interfaces": {
+      "path": "src/tdflowmcp/interfaces.py"
+    },
     "tdflowmcp.templates": {
       "path": "src/tdflowmcp/templates.py"
     },

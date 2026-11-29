@@ -146,6 +146,12 @@ Errors added in 2A: `MEMORY_UNAVAILABLE` (no, an uninitialised, or more than one
 
 The owner review gives the expanded construct, including computed positions and exact ports. Repeat the identical call after approval. The verified group receipt names the output, controls and layout. Use `tdflow_undo_template` with its `group_audit_seq` for recovery. [ADR-0025](../decisions/0025-bounded-procedural-patterns.md) · [Evaluation setup](../operations/install.md#procedural-patterns-in-v1100dev3)
 
+## Component interfaces
+
+Use `tdflow_get_operator` with `interface: true` on a readable COMP to list native input and output mappings, custom control pages, labels, descriptions, scalar defaults and slider ranges. When a readable child has a direct `parent().par.Name` expression, the control row names that target and parameter. This is a passive description of the inspected source. Dynamic labels and controls are not evaluated. [ADR-0026](../decisions/0026-reviewed-component-interfaces.md)
+
+The disposable `tdflow_instantiate_template` recipes `top_image_interface`, `chop_signal_interface` and `sop_geometry_interface` use version 1 and accept either layout direction. The construction review includes the constant public control definition and native port wiring. After verified application, `control_setup` gives the separate `tdflow_set_parameters` request with its own expression approval. `tdflow_edit_custom_parameters` can also set or clear a description on an existing control under the ordinary definition approval. [Evaluation setup](../operations/install.md#component-interfaces-in-v1100dev4)
+
 ## Conventions
 
 - **Versioning:** additive, backward-compatible changes (new optional arguments, new output fields) do not change `tool_surface_version`. Removing or renaming a tool, argument or field, or changing a meaning, bumps it.

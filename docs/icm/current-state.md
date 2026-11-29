@@ -465,3 +465,7 @@ The existing template tools build two stock procedural patterns in a separately 
 The clean evaluation package `build/v1.10.0-dev3/TDflowMCP.tox` passed **213/213** procedural pattern checks. A three-branch TOP produced the expected RGBA sample. The four-stage SOP translated 400 points by 2 on X. Both live clients reviewed a plan, instantiated and inspected it, confirmed stable placement and recovered the empty parent. All 24 benchmark trials verified native output and restoration. [Package and benchmark evidence](validation-index.md#v1100dev3-procedural-patterns)
 
 The same binary passed all 15 existing packaged regressions and the stock template and layout suites on the supported Windows runtime. The evaluation artifact is local to the `dev` checkout. [Packaged regression evidence](validation-index.md#dev3-packaged-regressions)
+
+### v1.10.0.dev4 component interfaces
+
+The owner approved gated development and disposable evaluation of improved component interfaces. A TOP probe verified native named ports, a custom control page with help text and the connected opacity effect after installing a separate expression. Native undo restored the empty network. A follow-up probe verified CHOP controls with an explicitly named channel and SOP port mappings with 400 input points. [ADR-0026](../decisions/0026-reviewed-component-interfaces.md) · [Validation](validation-index.md#v1100dev4-component-interfaces)

@@ -41,6 +41,8 @@ def _row(par, page):
         _invalid(f"{par.name} must be an editable, constant scalar custom parameter on {page}.")
     kind = KINDS[par.style]
     row = {"type": kind, "label": str(par.label)}
+    if par.help:
+        row["description"] = str(par.help)
     if kind != "pulse":
         row.update(default=_value(kind, par.default), value=_value(kind, par.val))
     if kind in ("float", "int"):
@@ -93,6 +95,11 @@ def _definition(entry, old):
         _invalid(f"Range or choices are incompatible with {kind}.")
     row = dict(old or {"type": kind, "label": name})
     row["label"] = entry.get("label", row["label"])
+    if "description" in entry:
+        if entry["description"]:
+            row["description"] = entry["description"]
+        else:
+            row.pop("description", None)
     if kind == "pulse":
         if "default" in entry:
             _invalid("A pulse button has no default value.")
@@ -136,6 +143,8 @@ def apply(op, page_name, state):
             par = getattr(page, "append" + STYLES[row["type"]])(name, label=row["label"], replace=False)[0]
         if par.label != row["label"]:
             par.label = row["label"]
+        if par.help != row.get("description", ""):
+            par.help = row.get("description", "")
         if row["type"] == "menu":
             if list(par.menuNames) != row["menu"]:
                 par.menuNames = row["menu"]
