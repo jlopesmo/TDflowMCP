@@ -27,6 +27,7 @@ from collections import deque
 import td
 
 from tdflowmcp import approvals as APR
+from tdflowmcp import network_layout as NETWORK_LAYOUT
 from tdflowmcp import insights as INS
 from tdflowmcp import layout as LAYOUT
 from tdflowmcp import memory as MEM
@@ -191,7 +192,7 @@ def _jsonable(v):
 
 class TDAdapter(Adapter):
     def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None, topology_root="", topology_tools=None,
-                 template_root=""):
+                 template_root="", layout_root=""):
         self.comp = comp
         self._custom_runtime = secrets.token_hex(16)
         self.root_fn = root_fn                   # current Projectroot (main thread)
@@ -203,10 +204,11 @@ class TDAdapter(Adapter):
         self._mem_cache = {}                     # (record name, text sha) -> parsed entry (review 9, F5b)
         self._group_targets = {path: int(o.id) for path in group_paths if (o := td.op(path)) is not None
                                and o.OPType == "constantTOP" and "tdflowgroup" in o.tags}
-        self._group_manifest = group_manifest if group_paths or topology_root or template_root else None
+        self._group_manifest = group_manifest if group_paths or topology_root or template_root or layout_root else None
         self.topology_tools = topology_tools
         self.topology = topology.NativeTopology(self, topology_root)
         self.templates = topology.NativeTemplate(self, template_root)
+        self.layout = topology.NativeLayout(self, layout_root)
         self.refresh_protected()
 
     # ---- protection registry (§3.4: registration, tags for discovery only) --------------------
@@ -287,7 +289,7 @@ class TDAdapter(Adapter):
                     raise ToolFailure("DAT_SOURCE_UNAVAILABLE", "Read the authored Text DAT or Execute DAT source. "
                                       "Computed, wired and file-linked DATs can trigger external reads or code.")
             context = {"op": o}
-            if (tool.handler == "capture_network" or (tool.handler == "describe_network" and "compact" in args)
+            if (tool.handler in ("capture_network", "preview_layout") or (tool.handler == "describe_network" and "compact" in args)
                     or (tool.name == "tdflow_get_operator" and args.get("connectors"))):
                 context["read_identity"] = int(o.id)
             return Resolution([self._facts(o, "read")], context)
@@ -1136,6 +1138,80 @@ class TDAdapter(Adapter):
                         "label to its actual position. IDs match the structured node rows. An omitted wire does "
                         "not establish that a port is unconnected. Confirm state with structured tools."}
 
+    def _layout_snapshot(self, args, parent, readable):
+        if sys.platform != "win32" or str(td.app.build) != DIAGRAM.VERIFIED_BUILD:
+            raise ToolFailure("LAYOUT_UNVERIFIED", "Layout is verified on Windows with TouchDesigner 2025.32440.")
+        deadline = time.monotonic() + 0.075
+        limited = "This layout exceeds the inspection work limit. Select a smaller network."
+        anchors = set(args.get("anchors", ()))
+        if "nodes" in args:
+            paths = set(args["nodes"]) | anchors
+            children = [self._op(path) for path in sorted(paths)]
+            if any(child.parent() != parent for child in children):
+                raise ToolFailure("LAYOUT_SELECTION", "Select exact direct children of the component.")
+        else:
+            children = parent.children
+            if len(children) > MAX_DIAGRAM_CHILDREN:
+                raise ToolFailure("LAYOUT_LIMIT", limited)
+        allowed = sorted(t.path for t in readable([self._facts(None, "read", path=child.path) for child in children]))
+        if not anchors.issubset(allowed):
+            raise ToolFailure("LAYOUT_SELECTION", "Select anchors among the readable direct children.")
+        if len(allowed) > NETWORK_LAYOUT.MAX_NODES or time.monotonic() > deadline:
+            raise ToolFailure("LAYOUT_LIMIT", limited)
+        visible = set(allowed)
+        by_path = {child.path: child for child in children if child.path in visible}
+        nodes = {}
+        for path in allowed:
+            op = by_path[path]
+            row = {"id": int(op.id), "type": op.OPType, "x": int(op.nodeX), "y": int(op.nodeY),
+                   "width": int(op.nodeWidth), "height": int(op.nodeHeight)}
+            if (max(abs(row["x"]), abs(row["y"])) > NETWORK_LAYOUT.MAX_COORDINATE
+                    or not 1 <= row["width"] <= NETWORK_LAYOUT.MAX_SIZE
+                    or not 1 <= row["height"] <= NETWORK_LAYOUT.MAX_SIZE):
+                raise ToolFailure("LAYOUT_LIMIT", limited)
+            nodes[path] = row
+        edges, partial = self._native_wires({path: path for path in allowed}, by_path, deadline, limited,
+                                           "LAYOUT_LIMIT", MAX_DIAGRAM_CONNECTOR_WORK)
+        if partial or len(edges) > NETWORK_LAYOUT.MAX_EDGES or time.monotonic() > deadline:
+            raise ToolFailure("LAYOUT_LIMIT", limited)
+        edges.sort(key=lambda row: (row["source"], row["target"], row["output_index"], row["input_index"]))
+        return {"path": parent.path, "parent_id": int(parent.id), "nodes": nodes, "edges": edges}
+
+    @staticmethod
+    def _layout_preview(args, snapshot):
+        direction = args["direction"]
+        anchors = set(args.get("anchors", ()))
+        edges = snapshot["edges"]
+        plan = NETWORK_LAYOUT.propose(snapshot["nodes"], [(edge["source"], edge["target"]) for edge in edges], direction, anchors)
+        if any(max(map(abs, row["after"])) > NETWORK_LAYOUT.MAX_COORDINATE for row in plan["nodes"]):
+            raise ToolFailure("LAYOUT_LIMIT", "The proposed coordinates exceed the layout limit.")
+        return dict(plan, path=snapshot["path"], direction=direction, edges=edges,
+                    preview_sha256=_state_sha([snapshot, direction, sorted(anchors), plan["nodes"]]))
+
+    def _t_preview_layout(self, args, res, label, readable):
+        snapshot = self._layout_snapshot(args, res.context["op"], readable)
+        return self._layout_preview(args, snapshot)
+
+    def layout_view(self, args, readable):
+        parent = self._op(args["path"], "component")
+        if not parent.isCOMP:
+            raise ToolFailure("INVALID_ARGS", "A layout requires a component.")
+        return self._layout_preview(args, self._layout_snapshot(args, parent, readable))
+
+    def layout_scope(self, path, readable):
+        # Authorize membership before the native eligibility check touches any child data.
+        if path != self.layout.root or self.layout.parent_id is None:
+            raise ToolFailure("GROUP_INELIGIBLE", "Use the enrolled disposable layout component.")
+        self.refresh_protected(strict=True)
+        parent = self._op(path, "component")
+        if int(parent.id) != self.layout.parent_id or parent.OPType != "baseCOMP":
+            raise ToolFailure("GROUP_INELIGIBLE", "Use the enrolled disposable layout component.")
+        children = parent.children
+        targets = [self._facts(None, "read", path=node.path) for node in children]
+        if len(targets) > NETWORK_LAYOUT.MAX_NODES or len(readable(targets)) != len(targets):
+            raise ToolFailure("DENIED", "Reviewed layout changes need read access to the entire bounded component.")
+        return [path, *sorted(target.path for target in targets)]
+
     @staticmethod
     def _native_wires(allowed, by_path, deadline, limited, limit_code, work=None):
         edges = []
@@ -1695,6 +1771,8 @@ class TDAdapter(Adapter):
             adapter = self.templates if detail["topology_after"].get("template") else self.topology
             return adapter.undo(detail)
         d = record["detail"]
+        if d.get("layout_after") is not None:
+            return self.layout.undo(d)
         kind = d.get("kind")
         if kind == "dat_text":
             return self._undo_text(d, snapshot)

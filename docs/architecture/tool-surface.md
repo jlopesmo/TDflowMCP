@@ -134,6 +134,12 @@ Errors added in 2A: `MEMORY_UNAVAILABLE` (no, an uninitialised, or more than one
 
 `tdflow_undo_template` takes the `group_audit_seq` from instantiation. Current permissions, live graph and exact native history must match. It restores the durable completed prefix in reverse order. Both tools require the independent disposable launch opt-in, and both are direct MCP calls. [Evaluation setup](../operations/install.md#stock-template-evaluation-in-v1100dev1) · [ADR-0023](../decisions/0023-versioned-stock-templates.md)
 
+## Automatic network organization
+
+`tdflow_preview_layout` takes the component `path`, `direction` (`horizontal` or `vertical`), optional exact `nodes` and optional exact `anchors`. The preview covers readable direct children. When `nodes` is present, it covers the selected nodes and anchors. Each row gives exact before and after coordinates, size and anchor state. The result includes native wire indexes, layout measurements and `preview_sha256`.
+
+`tdflow_apply_layout` takes the same fields plus `expected_sha256` from that preview. In the enrolled disposable project an owner reviews the exact position changes before the agent repeats the identical call. A verified response includes `group_audit_seq`. `tdflow_undo_layout` uses that sequence to restore original coordinates after checking current permissions and native state. [ADR-0024](../decisions/0024-reviewed-network-organization.md) · [Evaluation setup](../operations/install.md#automatic-network-organization-in-v1100dev2)
+
 ## Conventions
 
 - **Versioning:** additive, backward-compatible changes (new optional arguments, new output fields) do not change `tool_surface_version`. Removing or renaming a tool, argument or field, or changing a meaning, bumps it.

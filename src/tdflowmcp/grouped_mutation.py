@@ -11,8 +11,10 @@ BUILD = "tdflow_build_topology"
 UNDO_TOPOLOGY = "tdflow_undo_topology"
 INSTANTIATE = "tdflow_instantiate_template"
 UNDO_TEMPLATE = "tdflow_undo_template"
+APPLY_LAYOUT = "tdflow_apply_layout"
+UNDO_LAYOUT = "tdflow_undo_layout"
 GROUP_RESOLVERS = frozenset({"write_group", "undo_group", "build_topology", "undo_topology",
-                             "instantiate_template", "undo_template"})
+                             "instantiate_template", "undo_template", "apply_layout", "undo_layout"})
 PLAN_MS = 75
 DISPATCH_S = 6
 
@@ -39,6 +41,9 @@ def run(engine, tool, args, agent, base, main, meta):
         elif tool.name in (INSTANTIATE, UNDO_TEMPLATE):
             from tdflowmcp.templates import TemplateGroup
             group_type = TemplateGroup
+        elif tool.name in (APPLY_LAYOUT, UNDO_LAYOUT):
+            from tdflowmcp.layout_mutation import LayoutGroup
+            group_type = LayoutGroup
         group = group_type(engine, agent, base, main)
         if tool.name == group.write_tool:
             return group.write(tool, args, meta)

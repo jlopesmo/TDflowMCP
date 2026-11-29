@@ -38,7 +38,7 @@ from tdflowmcp.policy import ACTIONS
 RESOLVERS = {"none", "project", "read_path", "read_children", "read_tree", "set_params", "create", "delete",
              "wire", "dat_text", "undo", "memory", "script", "copy", "promote", "discard", "save", "lease",
              "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group", "build_topology",
-             "undo_topology", "instantiate_template", "undo_template"}
+             "undo_topology", "instantiate_template", "undo_template", "apply_layout", "undo_layout"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512, "pattern": r"^/[A-Za-z0-9_/]*$",
         "description": "Absolute operator path, e.g. /project1/geo1"}
 NAME = {"type": "string", "minLength": 1, "maxLength": 64, "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
@@ -308,6 +308,24 @@ def core_registry() -> Registry:
            "Verified on Windows with TouchDesigner 2025.32440.",
            obj({"path": PATH}, ["path"]), ("read",), "read_children", "capture_network",
            read_only=True, idempotent=True))
+    from tdflowmcp.network_layout import MAX_NODES as MAX_LAYOUT_NODES
+    layout_paths = {"type": "array", "items": PATH, "minItems": 1, "maxItems": MAX_LAYOUT_NODES}
+    layout_fields = {"path": PATH, "direction": {"type": "string", "enum": ["horizontal", "vertical"]},
+                     "nodes": layout_paths, "anchors": layout_paths}
+    T(Tool("tdflow_preview_layout", "Preview network layout", "Propose positions for readable direct children of a "
+           "component. Pass exact nodes to organize a selection, and exact anchors to hold fixed. Omit nodes for "
+           "component-wide layout. Includes native wire indexes and before and after layout measurements.",
+           obj(layout_fields, ["path", "direction"]), ("read",), "read_children", "preview_layout",
+           read_only=True, idempotent=True))
+    T(Tool("tdflow_apply_layout", "Apply a reviewed network layout", "In the enrolled disposable Base COMP, supply "
+           "the exact preview arguments and its preview_sha256 as expected_sha256. The owner reviews the full "
+           "before and after coordinates. Repeat the same arguments after approval. Save group_audit_seq for undo.",
+           obj(dict(layout_fields, expected_sha256={"type": "string", "pattern": "^[0-9a-f]{64}$"}),
+               ["path", "direction", "expected_sha256"]), ("read", "update"), "apply_layout", "apply_layout"))
+    T(Tool("tdflow_undo_layout", "Undo a reviewed network layout", "Restore the original coordinates from the exact "
+           "group audit sequence while the current permissions, graph and native history still match.",
+           obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["group_audit_seq"]), ("read", "update"), "undo_layout", "undo_layout"))
     # Phase 4: visual analysis. The adapter gates access to the frozen output.
     T(Tool("tdflow_capture_top", "Capture TOP", "Read an owner-locked TOP image (PNG or JPEG, up to 1920x1080, "
            "one per second). The TOP and enclosing components must have bypass off. "

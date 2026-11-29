@@ -895,3 +895,22 @@ The medians combine construction and recovery. Three trials per recipe and metho
 | CHOP | Template | 4,383.6 | 3 | 3,534 | 1 | 3/3 |
 
 Templates used the fewest requests and response bytes for both recipes and added an exact plan approval. Individual calls had the lowest median elapsed time for both fixtures. The comparison measured immediate approvals and excluded time spent on a human review.
+
+## v1.10.0.dev2 network organization
+
+- The targeted layout, capabilities, protocol, templates and topology suites ran **97 tests** and returned `OK` with one skip. `node --check src/dashboard/app.js` and `git diff --check` passed.
+- A Windows TouchDesigner 2025.32440 disposable native probe moved a wired Constant TOP and Null TOP from `(10, 20)` and `(300, 40)` to `(200, -300)` and `(400, -600)`. In an end-of-frame callback, direct `nodeX` and `nodeY` writes recorded one native undo block and undo restored both coordinates. Identities, sizes, connector peers and zero cook counts matched. A prior frame-start probe had undo disabled for both the position writes and the ordinary parameter control. The grouped write reuses the existing native undo block implementation in its verified context.
+- The Windows helper test that stalled during dev1 completed with a 25-second diagnostic deadline on the same work PC. The test returned `OK` in **5.738 s** in the normal process context and **5.281 s** in the restricted context. It uses synthetic credentials and a loopback fixture. The prior stall did not recur, and the helper product code is unchanged.
+- The `1.10.0.dev2` smoke package passed **99/99** checks in two disposable TouchDesigner 2025.32440 projects. The preview and review matched, the opt-in controlled tool exposure, hidden geometry and a hidden wire left the scoped result identical, and the exact inverse restored every fixture coordinate. The run refused coordinate drift and a revoked inverse grant, and verified rollback after a fault between two position writes. Real client runs were **not executed** on this smoke binary.
+- The full Windows source suite ran **675 tests** and returned `OK` with four skips in the normal desktop process. In the restricted process, all helper tests completed and the suite recorded one error in `WindowQueryTests.test_errors_and_other_platforms_are_unknown` because Windows enumeration returned `OSError`. The normal desktop run passed the same window test. Both JavaScript syntax checks passed.
+- Independent Codex security review of patch `1b0590c6` found a Medium scope issue in the initial native eligibility check. Apply and inverse now authorize all direct children before native eligibility inspection. This gate uses a generic refusal when read coverage is incomplete. The read-only projection for restricted readers is still available.
+- The second independent security review of patch `a39b6c99` found no blocking finding in the corrected patch and supplied group context. The revised package passed **101/101** disposable layout checks. It verified the same generic write denial after the inaccessible node's position, wire and eligibility tag changed, plus recovery denial after losing read access to an unmoved child. The packaged runtime guards and native inverses were verified separately from the patch review.
+- Targeted layout, policy surface, protocol and grouped source suites ran **117 tests** and returned `OK` with one skip. Disposable browser acceptance passed **179/179**.
+
+| Projected graph | Direction | Overlap pairs | Estimated crossings | Bounding-box area | Moved nodes |
+|---|---|---:|---:|---:|---:|
+| Branched TOP network | Horizontal | 1 → 0 | 1 → 0 | 916,700 → 252,200 | 6 |
+| Branched TOP network | Vertical | 1 → 0 | 1 → 0 | 916,700 → 261,800 | 6 |
+| Selected TOP chain with anchor | Vertical | 0 → 0 | 0 → 0 | 649,700 → 55,900 | 2 |
+
+The proposed horizontal arrangement returned zero displacement when previewed after application. The source fixture verified zero displacement after recomputing both directions for an anchored cyclic and disconnected graph.

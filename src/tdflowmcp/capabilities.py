@@ -89,6 +89,13 @@ CATALOG: Tuple[Cap, ...] = (
     Cap("network_diagram", "inspect", "View a scoped network diagram", ("tdflow_capture_network",), ("read",),
         note="Rendered from readable nodes and wires on Windows with TouchDesigner 2025.32440. "
              "Shows one level of a component. One diagram per second per component."),
+    Cap("layout_preview", "inspect", "Preview network organization", ("tdflow_preview_layout",), ("read",),
+        note="Uses readable direct children and native wires on Windows with TouchDesigner 2025.32440."),
+    Cap("layout_apply", "edit", "Apply reviewed network positions", ("tdflow_apply_layout",), ("read", "update"),
+        approval="always", setting="layout_evaluation",
+        note="In an enrolled disposable network, approve the exact before and after coordinates."),
+    Cap("layout_undo", "undo", "Undo a reviewed network layout", ("tdflow_undo_layout",), ("read", "update"),
+        setting="layout_evaluation", note="Requires the exact audit sequence, current scope and matching native history."),
     # ---- editing ----------------------------------------------------------------------------------------------
     Cap("set_values", "edit", "Set constant parameter values", ("tdflow_set_parameters",), ("update",),
         note="Parameters that run code or name files are never plain values (see below)."),
@@ -211,7 +218,7 @@ def _inactive(cap: Cap, f: dict) -> bool:
     return f["active"] is not None and any(t not in f["active"] for t in cap.tools)
 
 
-EVALUATION_SETTINGS = frozenset({"scalar_evaluation", "topology_evaluation", "template_evaluation"})
+EVALUATION_SETTINGS = frozenset({"scalar_evaluation", "topology_evaluation", "template_evaluation", "layout_evaluation"})
 
 
 def _visible_catalog(facts):

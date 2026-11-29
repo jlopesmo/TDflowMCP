@@ -520,7 +520,7 @@ class Engine:
             return tool_error("AUDIT_UNAVAILABLE", "The audit store is unavailable, so nothing was requested or executed.")
 
     def _resolve(self, tool: Tool, args: dict, agent: Agent) -> Resolution:
-        if tool.resolver == "read_group":
+        if tool.resolver == "read_group" or tool.handler == "preview_layout":
             targets = _requested_targets(tool, args, getattr(self.adapter, "path_facts", None))
             verdict = self.policy.evaluate(agent, targets)
             if not verdict.allow:
@@ -1461,7 +1461,7 @@ NOT_COOKING = ("TouchDesigner is not running frames right now, so nothing was ex
 
 
 def _guarded_read(tool, args):
-    return (tool.resolver == "read_group" or tool.handler == "capture_network"
+    return (tool.resolver == "read_group" or tool.handler in ("capture_network", "preview_layout")
             or (tool.handler == "describe_network" and "compact" in args))
 
 
@@ -1515,6 +1515,8 @@ def _requested_targets(tool: Tool, args: dict, facts=None) -> List[Target]:
         pairs.extend(("read", args[side]) for side in ("left", "right"))
     if tool.resolver == "read_group":
         pairs.extend(("read", entry["path"]) for entry in args["reads"])
+    if tool.handler == "preview_layout":
+        pairs.extend(("read", path) for path in sorted(set(args.get("nodes", ())) | set(args.get("anchors", ()))))
     out = []
     for action, path in pairs:
         prot, anc = facts(path) if facts else ("", "")

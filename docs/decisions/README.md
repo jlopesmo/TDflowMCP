@@ -33,6 +33,7 @@ Only Accepted ADRs bind implementation. Work that depends on a **Proposed** ADR 
 | [0021](0021-compact-network-inspection.md) | Compact network inspection, scoped search and dependency candidates | Accepted (owner, 2026-11-28) for v1.8.0 local evaluation, Issue #29 |
 | [0022](0022-agent-efficiency.md) | Grouped reads and reviewed operation plans | Accepted by owner on 2026-11-28 for the frozen v1.9.0 scope and residual risks |
 | [0023](0023-versioned-stock-templates.md) | Versioned stock component templates | Conditionally Accepted by owner on 2026-11-28 for disposable development and evaluation |
+| [0024](0024-reviewed-network-organization.md) | Scoped layout previews and reviewed position changes | Conditionally Accepted by owner on 2026-11-29 for gated development and disposable evaluation |
 
 The requirements behind ADRs 0010–0013 are owner-approved. The designs of 0010–0013 are Conditionally Accepted (0011 on 2026-11-22, for Phase 1C).
 

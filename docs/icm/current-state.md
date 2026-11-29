@@ -447,3 +447,9 @@ The development source adds TOP color treatment and CHOP signal control recipes 
 The clean evaluation build from `98a46d9` passed **169/169** template checks on Windows with TouchDesigner 2025.32440. Each recipe built and recovered at two distinct enrolled parents with matching native outputs. Real Claude Code and Codex each completed the approved plan, inspected all three child operators and restored the original empty parent. The local development artifact is `build/v1.10.0-dev1/TDflowMCP.tox`. [Evaluation receipts](validation-index.md#v1100dev1-clean-evaluation)
 
 All 15 existing packaged regression suites passed on the same dev1 binary, including isolated reruns of grouped reads and offline drafts with both real clients. The template tools remain gated for disposable evaluation. [Packaged regression receipts](validation-index.md#v1100dev1-clean-evaluation)
+
+### v1.10.0.dev2 network organization
+
+Targeted source checks verified deterministic organization for both directions, fixed anchors, branches, merges, cycles and disconnected nodes. A disposable native probe verified position writes and one exact TouchDesigner undo block in the end-of-frame context. The owner approved the gated dev2 increment. [ADR-0024](../decisions/0024-reviewed-network-organization.md) · [Development evidence](validation-index.md#v1100dev2-network-organization)
+
+The dev2 smoke build exposes read-only previews and separately gated reviewed position changes. The opted-in fixture verified the native state before and after application, exact recovery and rollback of a known failed write. The scoped result was identical after a denied node's position and wire changed. The corrected gate requires read authorization for the complete enrolled network and passed 101 packaged smoke checks. [Smoke results and measurements](validation-index.md#v1100dev2-network-organization)

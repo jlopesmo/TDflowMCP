@@ -106,6 +106,16 @@ Use the development `.tox` in a fresh disposable Windows project with TouchDesig
 
 The TOP recipe exposes source color and treatment opacity through built-in parameters. The CHOP recipe exposes signal level and gain. Both start from an internal source. Their `output` node is inside the Base COMP. [Template milestone](../milestones/v1.10-creative-workflows.md)
 
+### Automatic network organization in v1.10.0.dev2
+
+On Windows with TouchDesigner 2025.32440, ask the agent to call `tdflow_preview_layout` for a component with `direction` set to `horizontal` or `vertical`. Supply exact direct child paths in `nodes` for a selection and in `anchors` to keep those positions fixed. The preview includes before and after coordinates and measurements for the scoped projection.
+
+For reviewed moves, start a fresh disposable project with a Base COMP at `/project1/layout` tagged `tdflowlayout`. Set `$env:TDFLOW_LAYOUT_EVALUATION = '/project1/layout'` in the process launch environment. Use a flat network of the stock TOP, CHOP, SOP, empty Table DAT and empty Base COMP types admitted by the disposable adapter. The agent needs read grants for the component and all its direct children, plus update grants on the moved nodes.
+
+1. Request a preview for `/project1/layout` and pass its `preview_sha256` as `expected_sha256` with the same fields to `tdflow_apply_layout`.
+2. Inspect the exact coordinates in the owner review. After approval, repeat the identical call.
+3. Save the returned `group_audit_seq`. Call `tdflow_undo_layout` with that sequence before making further edits when you want to restore the original layout. [Layout decision](../decisions/0024-reviewed-network-organization.md)
+
 **If Codex does not connect.**
 - *Installed Agents* says `Codex (too old)`: the Codex VS Code extension is older than 26.1117. Update it, then pulse
   Connect Agent again.

@@ -68,7 +68,8 @@ PARAM_DENYLIST = ("extension*", "promoteextension*", "extname*", "reinitextensio
                   "savebackup", "reloadcustom", "reloadbuiltin", "file", "folder", "plugin*") + tuple(
     f"ext{i}*" for i in range(10))                 # TD's internal names behind extension1.. (ext0object, ext0name…)
 PROTECTED_ROOTS = ("/sys", "/local", "/ui")
-ANCESTOR_FORBIDDEN_CHANGES = frozenset({"delete", "rename", "flags", "extension", "custom_parameters", "component_output"})
+ANCESTOR_FORBIDDEN_CHANGES = frozenset({"delete", "rename", "flags", "extension", "custom_parameters",
+                                        "component_output", "position"})
 MAX_DELETE_WITHOUT_APPROVAL = 50
 MAX_OPS_PER_CALL = 50
 # Capabilities: dedicated, owner-issued permissions that are not operator scopes (ADR-0013, owner D18). An

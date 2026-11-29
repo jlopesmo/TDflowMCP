@@ -1,7 +1,11 @@
-"""TouchDesigner main-thread snapshots and exact inverses for the disposable topology pilot."""
+"""TouchDesigner main-thread snapshots and exact inverses for disposable groups."""
+from hashlib import sha256
+
 import td
 
+from tdflowmcp.approvals import canonical_args
 from tdflowmcp.engine import ToolFailure
+from tdflowmcp.network_layout import MAX_EDGES, MAX_NODES
 from tdflowmcp.templates import TEMPLATE_DEFAULTS, TEMPLATE_INPUT_COUNTS
 from tdflowmcp.topology import CHILD_TOOLS, CONFIG_DEFAULTS, FACTORY_FLAGS, INPUT_COUNTS
 
@@ -49,6 +53,7 @@ class NativeTopology:
     tag = "tdflowtopology"
     input_counts = INPUT_COUNTS
     defaults = CONFIG_DEFAULTS
+    max_wires = 6
 
     def __init__(self, adapter, root):
         self.adapter = adapter
@@ -102,7 +107,7 @@ class NativeTopology:
             for direction, edges in observed.items():
                 for port, component in self._ports(op, direction):
                     peers = port.connections
-                    if len(peers) > 6 or (direction == "input" and len(peers) > 1):
+                    if len(peers) > self.max_wires or (direction == "input" and len(peers) > 1):
                         raise _ineligible()
                     for peer in peers:
                         other = peer.owner
@@ -112,7 +117,7 @@ class NativeTopology:
                         endpoints = ((other.path, int(peer.index), op.path, int(port.index)) if direction == "input" else
                                      (op.path, int(port.index), other.path, int(peer.index)))
                         edges.add(endpoints)
-        if observed["input"] != observed["output"] or len(observed["input"]) > 6:
+        if observed["input"] != observed["output"] or len(observed["input"]) > self.max_wires:
             raise _ineligible()
         return {"nodes": nodes, "wires": [list(wire) for wire in sorted(observed["input"])]}
 
@@ -172,3 +177,70 @@ class NativeTemplate(NativeTopology):
             return self.adapter.group_stack() == stack and self.snapshot(expected["parent"], expected["nodes"]) == expected
         except Exception:
             return False
+
+
+class NativeLayout(NativeTopology):
+    tag = "tdflowlayout"
+    input_counts = INPUT_COUNTS | TEMPLATE_INPUT_COUNTS
+    defaults = TEMPLATE_DEFAULTS
+    max_wires = MAX_EDGES
+
+    def snapshot(self, parent):
+        self.adapter.refresh_protected(strict=True)
+        root, flags, comment = self._root(parent)
+        children = root.children
+        if len(children) > MAX_NODES:
+            raise _ineligible()
+        network = self._network(children)
+        for op in children:
+            network["nodes"][op.path]["size"] = [int(op.nodeWidth), int(op.nodeHeight)]
+        return dict(parent=parent, parent_id=self.parent_id, parent_flags=flags, parent_comment=comment, **network)
+
+    @staticmethod
+    def _digest(snapshot):
+        return sha256(canonical_args(snapshot).encode("utf-8")).hexdigest()
+
+    def matches(self, parent, digest, stack):
+        try:
+            return self.adapter.group_stack() == stack and self._digest(self.snapshot(parent)) == digest
+        except Exception:
+            return False
+
+    def apply(self, before, moves, label, stack):
+        parent = before["parent"]
+        nodes = before["nodes"]
+        changes = {row["path"]: row["after"] for row in moves}
+        if any(nodes.get(row["path"], {}).get("position") != row["before"] for row in moves):
+            raise ToolFailure("PRECONDITION_CHANGED", "The reviewed coordinates changed.")
+        after = dict(before, nodes={path: dict(node, position=changes.get(path, node["position"]))
+                                    for path, node in nodes.items()})
+        before_hash, after_hash = self._digest(before), self._digest(after)
+        wanted_history = [label, *stack]
+
+        def change_positions():
+            for path, (x, y) in changes.items():
+                op = self.adapter._op(path)
+                op.nodeX, op.nodeY = x, y
+
+        try:
+            self.adapter._mutate(label, change_positions)
+            if self.matches(parent, after_hash, wanted_history):
+                return {"layout_path": parent, "layout_before": before_hash, "layout_after": after_hash,
+                        "layout_moved_paths": list(changes), "stack": wanted_history}
+        except Exception:
+            pass         # The exact state and history below decide whether a dispatch can be accounted for.
+        try:
+            if self.adapter.group_stack() == wanted_history:
+                td.ui.undo.undo()
+        except Exception:
+            pass
+        if self.matches(parent, before_hash, stack):
+            raise ToolFailure("LAYOUT_RESTORED", "The position change did not verify. Original state was verified.")
+        raise ToolFailure("OUTCOME_UNKNOWN", "TouchDesigner could not verify the position change or restore it.")
+
+    def undo(self, detail):
+        parent = detail["layout_path"]
+        if not self.matches(parent, detail["layout_after"], detail["stack"]):
+            raise ToolFailure("UNDO_CONFLICT", "The exact layout or native history changed.")
+        td.ui.undo.undo()
+        return {"undone": True, "verified": self.matches(parent, detail["layout_before"], detail["group_before_stack"])}

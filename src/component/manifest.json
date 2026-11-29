@@ -90,6 +90,12 @@
     "tdflowmcp.network_diagram": {
       "path": "src/tdflowmcp/network_diagram.py"
     },
+    "tdflowmcp.network_layout": {
+      "path": "src/tdflowmcp/network_layout.py"
+    },
+    "tdflowmcp.layout_mutation": {
+      "path": "src/tdflowmcp/layout_mutation.py"
+    },
     "tdflowmcp.protocol": {
       "path": "src/tdflowmcp/protocol.py"
     },
@@ -776,6 +782,9 @@
     "tdflow_approval_status",
     "tdflow_capabilities",
     "tdflow_capture_network",
+    "tdflow_preview_layout",
+    "tdflow_apply_layout",
+    "tdflow_undo_layout",
     "tdflow_script_draft_guide",
     "tdflow_script_draft_list",
     "tdflow_script_draft_get",
