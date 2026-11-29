@@ -2,6 +2,8 @@
 
 **Status:** Conditionally Accepted by the owner on 2026-11-29 for source-only development and disposable evaluation. Packaged review, native inactivity evidence, both real clients and independent reviews gate the evaluation. [Creative Workflows](../milestones/v1.10-creative-workflows.md#dev5-source-only-glsl-authoring)
 
+The source-only evaluation gates passed on Windows TouchDesigner 2025.32440. [Observed evidence](../icm/validation-index.md#v1100dev5-source-only-glsl)
+
 ## Contract
 
 Use the existing offline draft tools with `family: GLSL_TOP`. Version 1 covers two TouchDesigner pixel shader recipes with the default vertex stage, ordered 2D TOP inputs and one RGBA output at location zero.
