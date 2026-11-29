@@ -64,9 +64,9 @@ class LayoutGroup(_Group):
         label = f"tdflow:{seq}"
 
         def apply():
-            current, _, _, _, history, native = self._preview(args)
-            if current != plan or history != stack:
-                raise ToolFailure("PRECONDITION_CHANGED", "The reviewed positions or native history changed.")
+            current, _, _, current_targets, history, native = self._preview(args)
+            if current != plan or current_targets != targets or history != stack:
+                raise ToolFailure("PRECONDITION_CHANGED", "The reviewed positions, scope or native history changed.")
             self._check_deadline(started + DISPATCH_S)
             self._authorize(targets)
             detail = self.adapter.layout.apply(native, moves, label, stack)
@@ -81,12 +81,20 @@ class LayoutGroup(_Group):
 
     def _check_recovery(self, records):
         detail = records[0]["detail"]
-        reads = detail["layout_read_paths"]
-        moves = detail["layout_moved_paths"]
+        reads, moves = detail.get("layout_read_paths"), detail.get("layout_moved_paths")
+        parent = detail.get("layout_path")
+        history, prior = detail.get("stack"), detail.get("group_before_stack")
+        digests = [detail.get(key) for key in ("layout_before", "layout_after")]
+        if (not isinstance(reads, list) or not reads or not isinstance(parent, str) or reads[0] != parent
+                or not isinstance(moves, list) or not moves or any(not isinstance(path, str) for path in reads + moves)
+                or not set(moves) <= set(reads) - {parent}
+                or not isinstance(history, list) or not history or history[1:] != prior
+                or any(not isinstance(digest, str) or len(digest) != 64 for digest in digests)):
+            raise ToolFailure("UNDO_CONFLICT", "The exact layout recovery record is incomplete.")
         targets = self._layout_targets(reads, moves)
         self._authorize(targets)
-        if self.adapter.layout_scope(detail["layout_path"], self._readable) != reads:
+        if self.adapter.layout_scope(parent, self._readable) != reads:
             raise ToolFailure("UNDO_CONFLICT", "The enrolled layout membership changed.")
-        if not self.adapter.layout.matches(detail["layout_path"], detail["layout_after"], detail["stack"]):
+        if not self.adapter.layout.matches(parent, detail["layout_after"], history):
             raise ToolFailure("UNDO_CONFLICT", "The exact layout or native history changed.")
         return targets

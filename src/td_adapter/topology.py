@@ -240,7 +240,9 @@ class NativeLayout(NativeTopology):
 
     def undo(self, detail):
         parent = detail["layout_path"]
+        before = detail["layout_before"]
+        prior = detail["group_before_stack"]
         if not self.matches(parent, detail["layout_after"], detail["stack"]):
             raise ToolFailure("UNDO_CONFLICT", "The exact layout or native history changed.")
         td.ui.undo.undo()
-        return {"undone": True, "verified": self.matches(parent, detail["layout_before"], detail["group_before_stack"])}
+        return {"undone": True, "verified": self.matches(parent, before, prior)}

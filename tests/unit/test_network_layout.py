@@ -1,6 +1,17 @@
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
+from tdflowmcp import approvals
+from tdflowmcp.engine import Engine
+from tdflowmcp.grouped_mutation import APPLY_LAYOUT, UNDO_LAYOUT
+from tdflowmcp.identity import Identity
 from tdflowmcp.network_layout import measure, propose
+from tdflowmcp.policy import Policy
+from tdflowmcp.store import Store
+from tdflowmcp.tools import core_registry
+from tests.unit.test_topology import GraphAdapter, PARENT
 
 
 def node(x, y):
@@ -58,3 +69,82 @@ class NetworkLayoutTests(unittest.TestCase):
         nodes = {"source": node(0, 0), "a": node(200, 0), "b": node(200, 100)}
         wires = [("source", "a"), ("source", "b"), ("source", "b")]
         self.assertEqual(measure(nodes, wires, {path: (n["x"], n["y"]) for path, n in nodes.items()})["wire_crossings"], 0)
+
+
+MOVED = PARENT + "/moved"
+PLAN = {"nodes": [{"path": MOVED, "before": [10, 20], "after": [0, 0]}], "preview_sha256": "f" * 64}
+WRITE = {"path": PARENT, "direction": "horizontal", "nodes": [MOVED], "expected_sha256": PLAN["preview_sha256"]}
+
+
+class LayoutAdapter(GraphAdapter):
+    def __init__(self):
+        super().__init__()
+        self.layout = self
+        self.membership = [PARENT, MOVED]
+
+    def layout_scope(self, path, readable):
+        return list(self.membership)
+
+    def layout_view(self, args, readable):
+        return PLAN
+
+    def apply(self, before, moves, label, stack):
+        return {"layout_path": PARENT, "layout_before": "a" * 64, "layout_after": "b" * 64,
+                "layout_moved_paths": [MOVED], "stack": [label, *stack]}
+
+
+class LayoutGroupTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.store = Store(str(Path(temporary.name) / "audit")).open()
+        self.addCleanup(self.store.close)
+        identity = Identity(self.store)
+        _, token = identity.create_agent("Disposable layout", "builder", [PARENT + "/**"])
+        self.token = identity.authenticate(token)
+        policy = Policy("/project1")
+        policy.approvals = True
+        self.adapter = LayoutAdapter()
+        self.engine = Engine(self.store, identity, policy, core_registry(), self.adapter,
+                             (APPLY_LAYOUT, UNDO_LAYOUT), lambda: False)
+
+    def call(self, tool, args):
+        return self.engine.call(self.token, tool, args)["structuredContent"]
+
+    def approve(self):
+        request = self.call(APPLY_LAYOUT, WRITE)
+        self.assertEqual(request["code"], "APPROVAL_REQUIRED")
+        row = self.store.approval_get(request["approval_id"])
+        _, sha = approvals.checked_review(row)
+        self.assertTrue(self.store.approval_decide(row["id"], "approved", shown_review_sha=sha)["ok"])
+
+    def test_unselected_membership_change_after_intent_refuses_dispatch(self):
+        self.approve()
+        append = self.store.append
+
+        def owner_edit(kind, **fields):
+            seq = append(kind, **fields)
+            if kind == "intent" and (fields.get("detail") or {}).get("group_step"):
+                self.adapter.membership.append(PARENT + "/unselected")
+            return seq
+
+        with patch.object(self.store, "append", side_effect=owner_edit), patch.object(self.adapter, "apply") as apply:
+            result = self.call(APPLY_LAYOUT, WRITE)
+        self.assertEqual((result["status"], result["error_code"]), ("stopped", "PRECONDITION_CHANGED"))
+        apply.assert_not_called()
+
+    def test_incomplete_durable_inverse_refuses_native_undo(self):
+        self.approve()
+        apply = self.adapter.apply
+
+        def incomplete(*args):
+            result = apply(*args)
+            del result["layout_before"]
+            return result
+
+        with patch.object(self.adapter, "apply", side_effect=incomplete):
+            result = self.call(APPLY_LAYOUT, WRITE)
+        with patch.object(self.adapter, "undo") as undo:
+            recovered = self.call(UNDO_LAYOUT, {"group_audit_seq": result["group_audit_seq"]})
+        self.assertEqual(recovered["code"], "UNDO_CONFLICT")
+        undo.assert_not_called()

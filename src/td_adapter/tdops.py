@@ -1144,8 +1144,11 @@ class TDAdapter(Adapter):
         deadline = time.monotonic() + 0.075
         limited = "This layout exceeds the inspection work limit. Select a smaller network."
         anchors = set(args.get("anchors", ()))
+        paths = None
         if "nodes" in args:
             paths = set(args["nodes"]) | anchors
+            if len(paths) > NETWORK_LAYOUT.MAX_NODES:
+                raise ToolFailure("LAYOUT_LIMIT", limited)
             children = [self._op(path) for path in sorted(paths)]
             if any(child.parent() != parent for child in children):
                 raise ToolFailure("LAYOUT_SELECTION", "Select exact direct children of the component.")
@@ -1154,6 +1157,8 @@ class TDAdapter(Adapter):
             if len(children) > MAX_DIAGRAM_CHILDREN:
                 raise ToolFailure("LAYOUT_LIMIT", limited)
         allowed = sorted(t.path for t in readable([self._facts(None, "read", path=child.path) for child in children]))
+        if paths is not None and len(allowed) != len(paths):
+            raise ToolFailure("DENIED", "Every selected node must be readable.")
         if not anchors.issubset(allowed):
             raise ToolFailure("LAYOUT_SELECTION", "Select anchors among the readable direct children.")
         if len(allowed) > NETWORK_LAYOUT.MAX_NODES or time.monotonic() > deadline:
@@ -1180,13 +1185,14 @@ class TDAdapter(Adapter):
     @staticmethod
     def _layout_preview(args, snapshot):
         direction = args["direction"]
+        scope = "selection" if "nodes" in args else "component"
         anchors = set(args.get("anchors", ()))
         edges = snapshot["edges"]
         plan = NETWORK_LAYOUT.propose(snapshot["nodes"], [(edge["source"], edge["target"]) for edge in edges], direction, anchors)
         if any(max(map(abs, row["after"])) > NETWORK_LAYOUT.MAX_COORDINATE for row in plan["nodes"]):
             raise ToolFailure("LAYOUT_LIMIT", "The proposed coordinates exceed the layout limit.")
-        return dict(plan, path=snapshot["path"], direction=direction, edges=edges,
-                    preview_sha256=_state_sha([snapshot, direction, sorted(anchors), plan["nodes"]]))
+        return dict(plan, path=snapshot["path"], direction=direction, measurement_scope=scope, edges=edges,
+                    preview_sha256=_state_sha([snapshot, direction, scope, sorted(anchors), plan["nodes"]]))
 
     def _t_preview_layout(self, args, res, label, readable):
         snapshot = self._layout_snapshot(args, res.context["op"], readable)
