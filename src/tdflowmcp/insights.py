@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import ast
 from collections import deque
+import hashlib
+import json
 from math import isfinite
 import re
 from typing import Dict, List, Mapping, Sequence
@@ -16,6 +18,9 @@ MAX_ROWS = 300
 SLOW_MS = 2.0              # one operator's last cook (ms) worth mentioning at 60 fps
 FRAME_MS = 1000.0 / 60.0
 MAX_FINDINGS = 12
+MAX_DIAGNOSIS_TARGETS = 8
+MAX_DIAGNOSIS_INPUTS = 4
+MAX_DIAGNOSIS_BYTES = 24 * 1024
 _REFERENCE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 
 
@@ -106,6 +111,88 @@ def diagnostics(rows, partial, input_notes):
                     "frames. The 60 fps reference is a comparison budget. These measurements do not report FPS."
         }
     }
+
+
+def _diagnose_operator(target, sample):
+    confirmed, hypotheses, inconclusive = [], [], []
+    result = {"path": target["path"], "type": sample["type"], "family": sample["family"],
+              "confirmed": confirmed, "hypotheses": hypotheses, "inconclusive": inconclusive}
+    wiring = sample["wiring"]
+    slots = {entry["index"]: entry for entry in wiring["rows"]}
+    complete = not wiring["truncated"] and all(slot["complete"] for slot in slots.values())
+    connected = sum(len(slot["peers"]) for slot in slots.values()) if complete else None
+    minimum = sample["minimum_inputs"]
+    observation = {"cook_count": sample["cook_count"], "cook_frame": sample["cook_frame"],
+                   "operator_fingerprint": sample["operator_fingerprint"]}
+    if complete:
+        edges = [[index, sorted((peer["path"], peer["index"]) for peer in slots[index]["peers"])]
+                 for index in sorted(slots)]
+        observation["wiring_sha256"] = hashlib.sha256(json.dumps(edges, separators=(",", ":")).encode()).hexdigest()
+    result["observation"] = observation
+    confirmed.append({"code": "native_snapshot", "recorded_error": sample["error"], "recorded_warning": sample["warning"],
+                      "minimum_inputs": minimum, "connected_inputs": connected, "complete_inputs": complete})
+    if not complete:
+        inconclusive.append({"code": "input_view_partial", "next": "Review scoped connectors before drawing a conclusion."})
+    elif minimum is not None and connected < minimum:
+        confirmed.append({"code": "missing_required_inputs", "minimum": minimum, "connected": connected,
+                          "next": "Identify the intended input, then review the connection and inspect again."})
+    elif minimum is None:
+        inconclusive.append({"code": "required_input_count_unavailable"})
+
+    for expected, source_available in zip(target.get("expected_inputs", ()), sample["expected_sources"]):
+        index = expected["input"]
+        slot = slots.get(index)
+        if not source_available:
+            inconclusive.append({"code": "expected_source_unavailable", "input": index})
+        elif slot is None or not slot["complete"]:
+            inconclusive.append({"code": "input_slot_unavailable", "input": index})
+        elif {"path": expected["source"], "index": expected["output"]} in slot["peers"]:
+            confirmed.append({"code": "expected_connection_present", "expected": expected})
+        else:
+            peers = sorted(slot["peers"], key=lambda peer: (peer["path"], peer["index"]))
+            confirmed.append({"code": "incorrect_connection" if peers else "expected_connection_missing",
+                              "expected": expected, "observed_peers": peers[:2], "peers_truncated": len(peers) > 2,
+                              "next": "Review the expected connector pair, then confirm the wiring and next normal cook."})
+
+    previous = target.get("previous")
+    wiring_fault = any(fact["code"] in ("missing_required_inputs", "incorrect_connection",
+                                        "expected_connection_missing") for fact in confirmed)
+    if sample["error"] is None or not sample["cook_count"] or sample["cook_frame"] is None:
+        inconclusive.append({"code": "cook_evidence_unavailable", "next": "Observe the next normal cook."})
+    elif sample["error"] and not wiring_fault:
+        if (not inconclusive and previous and previous.get("wiring_sha256") and "wiring_sha256" in observation
+                and all(previous[key] == observation[key] for key in ("operator_fingerprint", "cook_count", "cook_frame"))
+                and previous["wiring_sha256"] != observation["wiring_sha256"]):
+            hypotheses.append({"code": "possible_stale_cook_error", "basis": "caller_previous_observation",
+                               "next": "Observe the next normal cook and check whether the recorded error clears."})
+        else:
+            inconclusive.append({"code": "current_error_cause_unverified",
+                                 "next": "Check relevant upstream observations and inspect the next normal cook."})
+    if sample.get("operator_use"):
+        result["operator_use"] = sample["operator_use"]
+    return result
+
+
+def diagnose(targets, samples):
+    """Explain exact, previously scoped passive snapshots. A caller sample can support a hypothesis."""
+    results = [_diagnose_operator(target, samples[target["path"]]) if target["path"] in samples
+               else {"confirmed": [], "hypotheses": [], "inconclusive": [{"code": "target_unavailable"}]}
+               for target in targets]
+    observations = {}
+    codes = {"missing_required_inputs", "incorrect_connection", "expected_connection_missing"}
+    for result in results:
+        if "path" in result:
+            labels = [fact["code"] for fact in result["confirmed"] if fact["code"] in codes]
+            if labels:
+                observations[result["path"]] = sorted(set(labels))
+    for result in results:
+        path = result.get("path")
+        if path and samples[path]["error"]:
+            leads = _upstream_findings(path, samples, observations)
+            if leads:
+                result["hypotheses"].append({"code": "possible_upstream_wiring_fault", "evidence": leads,
+                                             "next": "Inspect the readable upstream wiring before proposing a repair."})
+    return results
 
 
 def summarize(rows: Sequence[Mapping], total: int, filtered: int) -> Dict:

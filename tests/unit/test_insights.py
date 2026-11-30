@@ -62,6 +62,58 @@ class InsightTests(unittest.TestCase):
         self.assertEqual(result["performance"]["sample_count"], 2)
         self.assertEqual([entry["path"] for entry in result["performance"]["top"]], ["/p/up", "/p/out"])
 
+    @staticmethod
+    def sample(source=None, *, complete=True, error=False, count=4, fingerprint="a" * 64):
+        peers = [{"path": source, "index": 0}] if source else []
+        return {"type": "levelTOP", "family": "TOP", "wiring": {"truncated": False, "rows": [
+            {"index": 0, "complete": complete, "peers": peers}]},
+            "inputs": [source] if source else [], "expected_sources": [True], "minimum_inputs": 1,
+            "cook_count": count, "cook_frame": 23 if count else None, "operator_fingerprint": fingerprint,
+            "error": error, "warning": False}
+
+    def test_diagnosis_separates_missing_incorrect_and_expected_wires(self):
+        target = {"path": "/p/out", "expected_inputs": [{"input": 0, "output": 0, "source": "/p/source"}]}
+        for source, codes in ((None, {"missing_required_inputs", "expected_connection_missing"}),
+                              ("/p/other", {"incorrect_connection"}),
+                              ("/p/source", {"expected_connection_present"})):
+            result, = I.diagnose([target], {"/p/out": self.sample(source)})
+            self.assertEqual({item["code"] for item in result["confirmed"]} - {"native_snapshot"}, codes)
+            self.assertEqual((result["hypotheses"], result["inconclusive"]), ([], []))
+
+    def test_diagnosis_cannot_infer_wiring_from_partial_or_unavailable_data(self):
+        target = {"path": "/p/out", "expected_inputs": [{"input": 0, "output": 0, "source": "/p/denied"}]}
+        partial = dict(self.sample(complete=False), expected_sources=[False])
+        result, unavailable = I.diagnose([target, {"path": "/p/denied"}], {"/p/out": partial})
+        self.assertEqual([item["code"] for item in result["confirmed"]], ["native_snapshot"])
+        self.assertEqual([item["code"] for item in result["inconclusive"]],
+                         ["input_view_partial", "expected_source_unavailable"])
+        self.assertNotIn("/p/denied", repr((result, unavailable)))
+        self.assertNotIn("wiring_sha256", result["observation"])
+        self.assertEqual(unavailable, I.diagnose([{"path": "/p/missing"}], {})[0])
+
+    def test_staleness_requires_changed_wiring_same_cook_and_same_operator(self):
+        target = {"path": "/p/out"}
+        old, = I.diagnose([target], {"/p/out": self.sample(error=True)})
+        target["previous"] = old["observation"]
+        for sample, expect in ((self.sample("/p/source", error=True), True),
+                               (self.sample("/p/source", error=True, count=5), False),
+                               (self.sample("/p/source", error=True, fingerprint="b" * 64), False),
+                               (self.sample("/p/source", count=0), False),
+                               (self.sample(error=True), False)):
+            result, = I.diagnose([target], {"/p/out": sample})
+            self.assertEqual(any(h["code"] == "possible_stale_cook_error" for h in result["hypotheses"]), expect)
+            self.assertNotIn("possible_stale_cook_error", [fact["code"] for fact in result["confirmed"]])
+        target["previous"].pop("wiring_sha256")
+        result, = I.diagnose([target], {"/p/out": self.sample("/p/source", error=True)})
+        self.assertEqual(result["hypotheses"], [])
+
+    def test_upstream_fault_is_a_lead_even_when_the_target_reports_an_error(self):
+        result, upstream = I.diagnose([{"path": "/p/out"}, {"path": "/p/up"}],
+                                      {"/p/out": self.sample("/p/up", error=True), "/p/up": self.sample(error=True)})
+        self.assertIn({"path": "/p/up", "hops": 1, "observations": ["missing_required_inputs"]},
+                      result["hypotheses"][0]["evidence"])
+        self.assertIn("missing_required_inputs", [row["code"] for row in upstream["confirmed"]])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -95,6 +95,8 @@ Configure the existing TDflowMCP connection and ask the owner to grant temporary
 
 Skill 1.20 adds TouchDesigner GLSL guidance for the same draft tools. Request `GLSL_TOP` recipes, choose the exact stock interface and use read-only component inspection where relevant. Revise source using the live draft revision and hash, then submit after static checks. Report shader compilation and image behavior as unverified in the offline workflow. [GLSL tool contract](tool-surface.md#source-only-glsl-drafts)
 
+Skill 1.21 guides agents to the direct exact-path diagnosis form. Supply expected connector pairs only when they represent known intent. Report native facts, hypotheses and unavailable evidence distinctly. Reuse a complete prior observation to investigate a possible stale error and verify the next normal cook. [Diagnosis tool contract](tool-surface.md#scoped-automated-diagnosis)
+
 ## Compact network inspection (bundled Skill 1.14)
 
 Use the existing connection and read scopes. The Skill shows how to page compact context, search by purpose or recorded status, and verify static reference candidates with named parameter reads. It continues to use `tdflow_handoff_resume` after owner edits. [Compact tool contract](tool-surface.md#compact-network-inspection)

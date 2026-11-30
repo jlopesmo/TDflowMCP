@@ -351,6 +351,18 @@ def core_registry() -> Registry:
            obj({"left": PATH, "right": PATH}, ["left", "right"]), ("read",), "compare_tops", "compare_tops",
            read_only=True, idempotent=True))
     # Phase 4 (dogfood finding 5): bounded network summary with heuristic hints; reads facts, never cooks.
+    connector_index = {"type": "integer", "minimum": 0, "maximum": 23}
+    fingerprint = {"type": "string", "minLength": 64, "maxLength": 64, "pattern": r"^[a-f0-9]{64}$"}
+    prior_observation = obj({
+        "operator_fingerprint": fingerprint, "wiring_sha256": fingerprint,
+        "cook_count": {"type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991},
+        "cook_frame": {"type": ["number", "null"], "minimum": 0, "maximum": 9007199254740991},
+    }, ["operator_fingerprint", "cook_count", "cook_frame"])
+    diagnosis_target = obj({
+        "path": PATH, "previous": prior_observation,
+        "expected_inputs": {"type": "array", "maxItems": INS.MAX_DIAGNOSIS_INPUTS, "items": obj(
+            {"input": connector_index, "source": PATH, "output": connector_index}, ["input", "source", "output"])},
+    }, ["path"])
     T(Tool("tdflow_describe_network", "Describe network", "One network level (the children of a COMP) in one call: "
            "each readable operator's type, family, inputs, flags, errors and TouchDesigner's own cook count and "
            "last cook time, the wiring as edges, counts by family, and heuristic hints (slow cooks, frame budget, "
@@ -359,7 +371,10 @@ def core_registry() -> Registry:
            "search by name, type or curated purpose on Windows TD 2025.32440, and filter non-COMPs by error or warning. "
            "Set compact.dependencies for exact native wires and compact.parameters to identify literal reference candidates. "
            "Use compact.paths for already known operators without enumerating sibling networks. "
-           "Compact requires a direct MCP call. Both forms are passive reads.",
+           "Set diagnosis.targets for bounded exact-path troubleshooting with confirmed facts, hypotheses and "
+           "inconclusive findings. Expected inputs name a source in the same component and exact connector indexes. "
+           "A previous observation can help assess stale recorded errors. Compact and diagnosis require direct MCP calls "
+           "and are passive reads.",
            obj({"path": PATH, "diagnostics": {"type": "boolean"}, "compact": obj({
                "depth": {"type": "integer", "minimum": 1, "maximum": 4, "description": "Readable child levels, default 1"},
                "paths": {"type": "array", "minItems": 1, "maxItems": 80, "items": PATH,
@@ -372,7 +387,9 @@ def core_registry() -> Registry:
                "parameters": {"type": "array", "maxItems": 8, "items": obj({
                    "path": PATH, "names": {"type": "array", "minItems": 1, "maxItems": 8, "items": NAME},
                }, ["path", "names"]), "description": "Inspect exact named parameters on readable returned operators"},
-           })}, ["path"]), ("read",), "read_children", "describe_network", read_only=True,
+           }), "diagnosis": obj({"targets": {"type": "array", "minItems": 1, "maxItems": INS.MAX_DIAGNOSIS_TARGETS,
+                                            "items": diagnosis_target}}, ["targets"])},
+               ["path"]), ("read",), "read_children", "describe_network", read_only=True,
            idempotent=True))
     T(Tool("tdflow_get_errors", "Get errors", "Errors and warnings of an operator and its children (filtered).",
            obj({"path": PATH, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}, ["path"]),

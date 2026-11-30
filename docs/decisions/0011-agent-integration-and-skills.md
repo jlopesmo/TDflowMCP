@@ -64,3 +64,5 @@ Skill 1.18 describes exact owner approval, reported progress and audit-sequence 
 Skill 1.19 includes the bounded topology pilot and guides agents toward individual calls, reviewed groups or approved Code Mode based on the workload and measured costs. [Dev3 workflow selection](../architecture/agent-integration.md#dev3-workflow-selection)
 
 The v1.9 release candidate adds the same scope distinction to Copy Agent Prompt for agents that have yet to install the Skill. [Grouped operations setup](../operations/install.md#grouped-operations-in-v19)
+
+Skill 1.21 documents scoped passive diagnosis, the use of known expected connector pairs and the interpretation of earlier cook observations. The existing Skill consent and connection contracts apply. [ADR-0029](0029-scoped-network-diagnosis.md)

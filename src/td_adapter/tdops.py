@@ -103,6 +103,14 @@ def _cooks(o):
         return None
 
 
+def _cook_frame(o):
+    try:
+        value = float(o.cookAbsFrame)
+        return value if math.isfinite(value) else None
+    except Exception:
+        return None
+
+
 def _pos(o, attr):
     try:
         return int(getattr(o, attr))
@@ -298,7 +306,8 @@ class TDAdapter(Adapter):
                     raise ToolFailure("DAT_SOURCE_UNAVAILABLE", "Read the authored Text DAT or Execute DAT source. "
                                       "Computed, wired and file-linked DATs can trigger external reads or code.")
             context = {"op": o}
-            if (tool.handler in ("capture_network", "preview_layout") or (tool.handler == "describe_network" and "compact" in args)
+            if (tool.handler in ("capture_network", "preview_layout")
+                    or (tool.handler == "describe_network" and ("compact" in args or "diagnosis" in args))
                     or (tool.name == "tdflow_get_operator" and args.get("connectors"))):
                 context["read_identity"] = int(o.id)
             return Resolution([self._facts(o, "read")], context)
@@ -1009,6 +1018,10 @@ class TDAdapter(Adapter):
         o = res.context["op"]
         if not o.isCOMP:
             raise ToolFailure("INVALID_ARGS", f"{o.path} is not a component.")
+        if "diagnosis" in args:
+            if "compact" in args or args.get("diagnostics"):
+                raise ToolFailure("INVALID_ARGS", "Choose one network inspection form per request.")
+            return self._network_diagnosis(o, args["diagnosis"]["targets"], readable)
         if "compact" in args:
             if args.get("diagnostics"):
                 raise ToolFailure("INVALID_ARGS", "Choose compact or detailed diagnostics for this request.")
@@ -1042,12 +1055,9 @@ class TDAdapter(Adapter):
                 if c.isCOMP:
                     r["allow_cooking"] = c.allowCooking
                 if r["cook_count"]:
-                    try:
-                        cook_frame = float(c.cookAbsFrame)
-                        if math.isfinite(cook_frame):
-                            r["cook_abs_frame"] = cook_frame
-                    except Exception:
-                        pass
+                    cook_frame = _cook_frame(c)
+                    if cook_frame is not None:
+                        r["cook_abs_frame"] = cook_frame
             try:
                 r["errors"], r["warnings"] = (c.errors() or "")[:500], (c.warnings() or "")[:500]
             except Exception:
@@ -1066,6 +1076,64 @@ class TDAdapter(Adapter):
         out["note"] = ("Cook times are TouchDesigner's own measurements of each operator's last cook; operators that "
                        "did not cook recently show stale or zero times. Hints are heuristics that point at where to "
                        "look, not findings.")
+        return out
+
+    def _network_diagnosis(self, root, targets, readable):
+        deadline = time.monotonic() + 0.075
+        limited = "This diagnosis exceeds its work limit. Use fewer exact targets or expected inputs."
+
+        def check_budget():
+            if time.monotonic() > deadline:
+                raise ToolFailure("NETWORK_INSPECTION_LIMIT", limited)
+
+        prefix = root.path.rstrip("/") + "/"
+
+        def scoped_readable(facts):
+            return readable([fact for fact in facts if fact.path.startswith(prefix)
+                             and "/" not in fact.path[len(prefix):]])
+
+        paths = [target["path"] for target in targets]
+        if len(set(paths)) != len(targets) or any(
+                len({entry["input"] for entry in target.get("expected_inputs", ())})
+                != len(target.get("expected_inputs", ())) for target in targets):
+            raise ToolFailure("INVALID_ARGS", "Use each target and each of its expected input indexes once.")
+        visible = self._compact_known_paths(root.path, paths, 1, scoped_readable, check_budget)
+        source_paths = [entry["source"] for target in targets if target["path"] in visible
+                        for entry in target.get("expected_inputs", ())]
+        sources = self._compact_known_paths(root.path, source_paths, 1, scoped_readable, check_budget)
+        output_indexes = {path: {int(port.index) for port in op.outputConnectors[:MAX_CONNECTOR_ROWS]}
+                          for path, op in sources.items()}
+        use_guides = sys.platform == "win32" and str(td.app.build) == GUIDES.VERIFIED_BUILD
+        samples = {}
+        for target in targets:
+            check_budget()
+            path = target["path"]
+            op = visible.get(path)
+            if op is None:
+                continue
+            wiring = self._connector_rows(op.inputConnectors, scoped_readable)
+            minimum = getattr(op, "minInputs", None)
+            cook_count = _cooks(op)
+            # Local errors may contain paths or user text. Return their presence only.
+            try:
+                error, warning = bool(op.errors(recurse=False)), bool(op.warnings(recurse=False))
+            except Exception:
+                error, warning = None, None
+            guide = GUIDES.guidance_for(op.OPType) if use_guides else None
+            samples[path] = {
+                "type": op.OPType, "family": op.family, "wiring": wiring,
+                "inputs": [peer["path"] for row in wiring["rows"] for peer in row["peers"]],
+                "expected_sources": [entry["output"] in output_indexes.get(entry["source"], ())
+                                     for entry in target.get("expected_inputs", ())],
+                "minimum_inputs": minimum if type(minimum) is int and minimum >= 0 else None,
+                "cook_count": cook_count, "cook_frame": _cook_frame(op) if cook_count else None,
+                "operator_fingerprint": _source_sha(f"diagnosis:{self._custom_runtime}:{int(op.id)}:{path}"),
+                "error": error, "warning": warning, "operator_use": guide["use"] if guide else None,
+            }
+        out = {"path": root.path, "diagnosis": INS.diagnose(targets, samples)}
+        if len(json.dumps(out, separators=(",", ":")).encode("utf-8")) > INS.MAX_DIAGNOSIS_BYTES:
+            raise ToolFailure("NETWORK_INSPECTION_LIMIT", "This diagnosis exceeds its result limit. Use fewer targets.")
+        check_budget()
         return out
 
     def _compact_network(self, root, options, readable):

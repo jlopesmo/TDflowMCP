@@ -231,8 +231,8 @@ class Engine:
         errs = schema.errors(args, tool.input_schema)
         if errs:
             return self._deny(base, "INVALID_ARGS", "V1", "; ".join(errs[:5]), None)
-        if in_script and tool.handler == "describe_network" and "compact" in args:
-            return self._deny(base, "INVALID_ARGS", "V1", "Use compact inspection through a direct MCP call.", None)
+        if in_script and tool.handler == "describe_network" and ("compact" in args or "diagnosis" in args):
+            return self._deny(base, "INVALID_ARGS", "V1", "Use compact inspection or diagnosis through a direct MCP call.", None)
         if in_script and tool.resolver == "read_group":
             return self._deny(base, "DENIED", "S5", "Use grouped inspection through a direct MCP call.", None)
         from tdflowmcp import grouped_mutation
@@ -1462,7 +1462,7 @@ NOT_COOKING = ("TouchDesigner is not running frames right now, so nothing was ex
 
 def _guarded_read(tool, args):
     return (tool.resolver == "read_group" or tool.handler in ("capture_network", "preview_layout")
-            or (tool.handler == "describe_network" and "compact" in args))
+            or (tool.handler == "describe_network" and ("compact" in args or "diagnosis" in args)))
 
 
 def _read_policy_changed(tool):

@@ -2,12 +2,12 @@
 name: tdflow-core
 description: Use when working in a TouchDesigner project through the TDflowMCP MCP server (tools named tdflow_*). Covers checking identity and scope first, reporting what you may do (tdflow_capabilities), reading before changing, small audited changes, verified undo, resuming and handing over tasks through project memory, the kill switch, denials and what never to do without the user.
 metadata:
-  tdflow-skill-version: "1.20"
+  tdflow-skill-version: "1.21"
 ---
 
 # Working in TouchDesigner with TDflowMCP
 
-TDflowMCP skill version 1.20 (tool surface 1). This file is guidance. The TDflowMCP server enforces
+TDflowMCP skill version 1.21 (tool surface 1). This file is guidance. The TDflowMCP server enforces
 every permission itself; nothing here grants access.
 
 ## 1. Start every session with `tdflow_whoami`
@@ -133,6 +133,12 @@ every permission itself; nothing here grants access.
   warnings and concrete wiring evidence. Treat upstream leads as hypotheses. Inspect only relevant instances
   with `tdflow_get_operator` and the relevant named parameters with `tdflow_get_parameters`. Use stored
   expression or bind text to check how a custom control drives the network.
+- When the exact operators are known, use `diagnosis.targets` in a direct `tdflow_describe_network` call.
+  Supply `expected_inputs` only for wiring you know the owner intends. Give each expected input index,
+  source path in the same component and output index. Keep `confirmed`, `hypotheses` and `inconclusive` separate.
+  Pass a read result's `observation` as `previous` after a wiring change. Stale-error assessment requires a
+  complete wiring hash and an observed cook.
+  Verify at the next normal cook. Diagnosis can recommend a repair and uses read access only.
 - Rank last CPU cook samples by measured milliseconds and quote the sample count. Compare results from
   comparable frames and workloads. A single sample or an optimization hint cannot establish an FPS improvement.
 - For a visual mismatch, `tdflow_compare_tops` compares two readable cached, owner-locked outputs on the

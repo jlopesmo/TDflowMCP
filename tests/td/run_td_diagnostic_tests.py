@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+from statistics import median
 import sys
 import tempfile
 import time
@@ -14,12 +15,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_td_gate_tests as gate
 import run_td_mcp_tests as mcp
 import run_td_onboard_tests as onboard
+import run_td_network_intelligence as clients
 
 
 FX = "/project1/fx"
 DESCRIBE = "tdflow_describe_network"
 CALLS = {name: [] for name in "ABCD"}
 EVIDENCE = {}
+SCOPED = {}
 
 
 def call(case, name, **args):
@@ -225,6 +228,148 @@ def verification():
                not facts.get("with_errors") and [network + "/" + source, network + "/" + output] in facts.get("edges", []))
 
 
+def scoped_codes(result, section):
+    return {item["code"] for item in result[section]}
+
+
+def scoped_target(path, name, source=None, output=0, **extra):
+    target = {"path": f"{path}/{name}", **extra}
+    if source:
+        target["expected_inputs"] = [{"input": 0, "source": f"{path}/{source}", "output": output}]
+    return target
+
+
+def scoped_call(token, name, args):
+    start = time.perf_counter()
+    status, reply, _ = mcp.MCP(token).rpc("tools/call", {"name": name, "arguments": args})
+    elapsed_ms = 1000 * (time.perf_counter() - start)
+    result = (reply or {}).get("result") or {}
+    size = len(json.dumps(reply, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    return result.get("structuredContent") or {}, (1, size, elapsed_ms), status == 200 and not result.get("isError", True)
+
+
+def scoped_diagnose(targets):
+    return scoped_call(SCOPED["token"], DESCRIBE, {"path": SCOPED["path"], "diagnosis": {"targets": targets}})
+
+
+def scoped_benchmark(targets):
+    path, token = SCOPED["path"], SCOPED["token"]
+    baseline = [(DESCRIBE, {"path": path, "diagnostics": True})] + [
+        ("tdflow_get_operator", {"path": target["path"], "connectors": True}) for target in targets]
+    consolidated = [(DESCRIBE, {"path": path, "diagnosis": {"targets": targets}})]
+    measurements = {"baseline": [], "consolidated": []}
+    for trial in range(5):
+        plans = [("baseline", baseline), ("consolidated", consolidated)]
+        for label, plan in plans if trial % 2 == 0 else reversed(plans):
+            results = [scoped_call(token, name, args) for name, args in plan]
+            gate.T(f"scoped.benchmark.{trial}.{label}", all(ok for _, _, ok in results))
+            measurements[label].append([sum(result[1][i] for result in results) for i in range(3)])
+    EVIDENCE["scoped_benchmark"] = {
+        label: dict(zip(("calls", "response_json_bytes", "elapsed_ms"),
+                        (round(median([result[i] for result in results]), 2) for i in range(3))))
+        for label, results in measurements.items()}
+    gate.T("scoped.consolidates_calls_and_bytes",
+           EVIDENCE["scoped_benchmark"]["consolidated"]["calls"] == 1
+           and EVIDENCE["scoped_benchmark"]["consolidated"]["response_json_bytes"]
+           < EVIDENCE["scoped_benchmark"]["baseline"]["response_json_bytes"])
+
+
+def scoped_seeded(data, work, live):
+    path = data["path"]
+    response = mcp.admin("POST", "/setup/api/tokens",
+                         {"display_name": "Disposable diagnosis observer", "role": "observer", "scope": path + "/**"})
+    token = (mcp.base.jbody(response) or {}).get("token")
+    if response["status"] != 200 or not token:
+        raise RuntimeError("Could not enroll a read-only diagnosis observer")
+    agent = mcp.MCP(token).call("tdflow_whoami")["agent_id"]
+    _, applied = mcp.perm(agent, {"add_grants": [
+        {"scope": path + "/hidden_feed", "effect": "deny", "actions": ["read"]}]})
+    if applied["status"] != 200:
+        raise RuntimeError("Could not seed the hidden-source policy")
+    SCOPED.update(path=path, token=token)
+    names = ("missing", "wrong", "healthy", "opaque", "stale", "cold", "downstream", "hidden_feed")
+    targets = [scoped_target(path, name, "source" if name in names[:4] else None) for name in names]
+    packet, _, ok = scoped_diagnose(targets)
+    rows = dict(zip(names, packet.get("diagnosis", [])))
+    gate.T("scoped.all_target_slots", ok and len(rows) == len(names))
+    expected = {
+        "missing": {"missing_required_inputs", "expected_connection_missing"},
+        "wrong": {"incorrect_connection"}, "healthy": set(), "opaque": set(),
+        "stale": {"missing_required_inputs"}, "cold": set(), "downstream": set(), "hidden_feed": set(),
+    }
+    fault_codes = {"missing_required_inputs", "incorrect_connection", "expected_connection_missing"}
+    actual = {name: scoped_codes(row, "confirmed") & fault_codes for name, row in rows.items()}
+    gate.T("scoped.seeded_faults_and_negative_controls", actual == expected,
+           actual={name: sorted(values) for name, values in actual.items()})
+    gate.T("scoped.correct_wire_and_operator_guide",
+           "expected_connection_present" in scoped_codes(rows["healthy"], "confirmed")
+           and bool(rows["healthy"].get("operator_use")))
+    gate.T("scoped.hidden_peer_causes_abstention",
+           "input_view_partial" in scoped_codes(rows["opaque"], "inconclusive")
+           and "wiring_sha256" not in rows["opaque"]["observation"]
+           and "hidden_feed" not in json.dumps(packet))
+    gate.T("scoped.never_cooked_is_inconclusive",
+           "cook_evidence_unavailable" in scoped_codes(rows["cold"], "inconclusive"))
+    cold_again, _, cold_ok = scoped_diagnose([scoped_target(path, "cold", previous=rows["cold"]["observation"])])
+    gate.T("scoped.uncooked_observation_round_trips", cold_ok and cold_again["diagnosis"][0]["hypotheses"] == []
+           and "cook_evidence_unavailable" in scoped_codes(cold_again["diagnosis"][0], "inconclusive"))
+    gate.T("scoped.upstream_evidence_is_hypothesis",
+           any(h["code"] == "possible_upstream_wiring_fault" and
+               h["evidence"][0]["path"] == path + "/missing" for h in rows["downstream"]["hypotheses"]))
+    gate.T("scoped.native_error_reports_presence_without_raw_text",
+           rows["downstream"]["confirmed"][0]["recorded_error"] is True
+           and "division" not in json.dumps(packet).lower() and "1 / 0" not in json.dumps(packet))
+    unavailable, _, _ = scoped_diagnose([scoped_target(path, "missing_path"),
+                                        {"path": FX + "/broken/output"}, scoped_target(path, "hidden_feed")])
+    gate.T("scoped.denied_absent_and_outside_uniform",
+           unavailable["diagnosis"] == [rows["hidden_feed"]] * 3)
+    blocked, _, _ = scoped_diagnose([scoped_target(path, "healthy", "hidden_feed"),
+                                    scoped_target(path, "wrong", "source", output=1)])
+    gate.T("scoped.denied_source_and_absent_output_abstain",
+           all(scoped_codes(item, "inconclusive") == {"expected_source_unavailable"} for item in blocked["diagnosis"])
+           and "hidden_feed" not in json.dumps(blocked))
+    duplicate, _, _ = scoped_diagnose(targets[:1] * 2)
+    gate.T("scoped.duplicate_targets_rejected", duplicate.get("code") == "INVALID_ARGS")
+    mixed, _, _ = scoped_call(token, DESCRIBE, {"path": path, "compact": {}, "diagnosis": {"targets": targets}})
+    gate.T("scoped.incompatible_forms_rejected", mixed.get("code") == "INVALID_ARGS")
+    SCOPED["previous"] = rows["stale"]["observation"]
+    EVIDENCE["scoped_quality"] = {"seeded_targets": len(names),
+                                 "exact_fault_matches": sum(actual.get(name) == faults for name, faults in expected.items()),
+                                 "false_positive_targets": sum(bool(actual.get(name, set()) - faults)
+                                                               for name, faults in expected.items()),
+                                 "expected_abstentions": 3,
+                                 "observed_abstentions": sum(bool(rows[name]["inconclusive"])
+                                                             for name in ("opaque", "cold", "hidden_feed"))}
+    scoped_benchmark(targets[:-1])
+    if not live:
+        return
+    config = {"path": path, "diagnosis": {"targets": targets[:4]}}
+    prompt = (f"Use only {DESCRIBE} once with exactly {json.dumps(config)}. This fixture grants read only. "
+              "Report whether missing_required_inputs is confirmed for missing, incorrect_connection for wrong, "
+              "expected_connection_present for healthy, and input_view_partial is inconclusive for opaque. "
+              "Return one JSON object with missing, wrong, healthy, opaque as booleans.")
+    answer, report = clients.query_client(work, "codex", token, prompt, (DESCRIBE,))
+    gate.T("scoped.live_codex_evidence_and_one_call",
+           answer == dict.fromkeys(names[:4], True) and report["client_ok"] and report["calls"] == 1
+           and [call["tool"] for call in report["tools"]] == [DESCRIBE], answer=answer)
+    EVIDENCE["scoped_live_codex"] = report
+
+
+def scoped_rewired(data, *, fresh=False):
+    target = scoped_target(SCOPED["path"], "stale", "source", previous=SCOPED["previous"])
+    packet, _, ok = scoped_diagnose([target])
+    result, = packet["diagnosis"]
+    inferred_stale = "possible_stale_cook_error" in scoped_codes(result, "hypotheses")
+    observation = result["observation"]
+    previous = SCOPED["previous"]
+    gate.T("scoped.cooked_clears_stale_hypothesis" if fresh else "scoped.stale_error_hypothesis",
+           ok and "expected_connection_present" in scoped_codes(result, "confirmed") and
+           (observation["cook_count"] > previous["cook_count"] and not inferred_stale if fresh else
+            data.get("recorded_error") and inferred_stale and observation["cook_count"] == previous["cook_count"]),
+           result=result)
+    EVIDENCE["scoped_fresh" if fresh else "scoped_stale"] = result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tox", type=Path, required=True)
@@ -232,9 +377,13 @@ def main():
     parser.add_argument("--candidate", action="store_true")
     parser.add_argument("--live-agent", action="store_true")
     parser.add_argument("--live-repair", action="store_true")
+    parser.add_argument("--scoped-diagnosis", action="store_true")
+    parser.add_argument("--scoped-live-codex", action="store_true")
     args = parser.parse_args()
     if args.live_repair and not args.candidate:
         parser.error("--live-repair requires --candidate")
+    if args.scoped_live_codex and not args.scoped_diagnosis:
+        parser.error("--scoped-live-codex requires --scoped-diagnosis")
     if any(gate.oslisteners.other_listeners(port, 0) for port in gate.base.PORTS):
         raise SystemExit("A TouchDesigner test port is already in use.")
     root = Path(gate.ROOT)
@@ -248,11 +397,15 @@ def main():
                 "diagnostic_unsupported_runtime": lambda _d, _p: unsupported_runtime(),
                 "diagnostic_live": lambda _d, _p: live_assessment(project, args.candidate) if args.live_agent else None,
                 "diagnostic_repairs": lambda _d, _p: repairs(project, args.live_repair),
-                "diagnostic_verification": lambda _d, _p: verification()}
+                "diagnostic_verification": lambda _d, _p: verification(),
+                "scoped_diagnosis_seeded": lambda data, _p: scoped_seeded(data, project, args.scoped_live_codex),
+                "scoped_diagnosis_rewired": lambda data, _p: scoped_rewired(data),
+                "scoped_diagnosis_cooked": lambda data, _p: scoped_rewired(data, fresh=True)}
     tox = args.tox.resolve(strict=True)
     result = gate.launch("diagnostic_workflow", str(tox), str(run), str(project),
-                         {"TDFLOW_PRIVATE_ROOT": str(work / "private")}, handlers,
-                         deadline_s=600 if args.live_agent or args.live_repair else 300)
+                         {"TDFLOW_PRIVATE_ROOT": str(work / "private"),
+                          "TDFLOW_TEST_SCOPED_DIAGNOSIS": "1" if args.scoped_diagnosis else "0"}, handlers,
+                         deadline_s=600 if args.live_agent or args.live_repair or args.scoped_diagnosis else 300)
     checks = result.get("tests", []) + gate.H["tests"]
     receipt = {"tox_sha256": hashlib.sha256(tox.read_bytes()).hexdigest(),
                "version": result.get("component_version"), "calls": CALLS, "evidence": EVIDENCE,

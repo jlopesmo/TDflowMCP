@@ -784,6 +784,33 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(self.ad.executed, [])
         self.assertFalse(self.eng.call(self.tid, "tdflow_describe_network", {"path": path}, in_script=True)["isError"])
 
+    def test_diagnosis_schema_bounds_and_guards_delivery(self):
+        path = "/project1/fx"
+        target = {"path": path + "/child"}
+        args = {"path": path, "diagnosis": {"targets": [target]}}
+        for invalid in ([], [target] * 9, [dict(target, previous={"cook_count": 2})],
+                        [dict(target, expected_inputs=[{"input": 24, "source": path + "/src", "output": 0}])]):
+            result = self.eng.call(self.tid, "tdflow_describe_network", {"path": path, "diagnosis": {"targets": invalid}})
+            self.assertEqual(result["structuredContent"]["code"], "INVALID_ARGS")
+        denied = self.eng.call(self.tid, "tdflow_describe_network", args, in_script=True)
+        self.assertEqual(denied["structuredContent"]["code"], "INVALID_ARGS")
+        self.assertEqual(self.ad.executed, [])
+        self.ad.execute = lambda *_args: {"diagnosis": [{"path": target["path"]}]}
+        append = self.store.append
+
+        def revoke_after_outcome(kind, *args, **kwargs):
+            seq = append(kind, *args, **kwargs)
+            if kind == "outcome":
+                agent = self.idn.agent_for_token(self.tid)
+                deny = Grant(path + "/child", frozenset({"read"}), effect="deny")
+                self.idn.agents[agent.id] = replace(agent, grants=agent.grants + (deny,))
+            return seq
+
+        with patch.object(self.store, "append", side_effect=revoke_after_outcome):
+            result = self.eng.call(self.tid, "tdflow_describe_network", args)
+        self.assertEqual(result["structuredContent"]["code"], "PRECONDITION_CHANGED")
+        self.assertNotIn("diagnosis", result["structuredContent"])
+
     def test_main_step_not_run_or_unknown(self):
         from tdflowmcp.engine import MainNotRun, MainUnknown
         state = {"n": 0}

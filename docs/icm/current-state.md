@@ -493,3 +493,7 @@ The owner authorized v1.11 dev1 read-only diagnosis after public verification. P
 ### Published v1.10.0
 
 The annotated tag points to merge commit `59b628fb665f2417d6e843a8b69485e7d511c107`. The exact clean tagged binary passed **2,714 checks across 19 packaged suites** on Windows TouchDesigner 2025.32440, including live Codex. Another **38 live Claude Code and dependent assertions** passed on the runtime-equivalent candidate and were waived for tagged repetition. Both hosted runners verified all five published assets. [Tagged evidence](validation-index.md#v1100-tagged-release) · [Public release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.10.0)
+
+### v1.11.0.dev1 scoped automated diagnosis
+
+The owner approved passive diagnosis after verified v1.10.0 publication. The existing network descriptor accepts exact direct-child targets and reports separate observations, hypotheses and inconclusive evidence. The disposable smoke run matched all eight seeded fault sets, recorded all three intended abstentions and observed that the later cook cleared the stale error. It verified unchanged cook counters and wiring during inspection. [Dev1 evidence](validation-index.md#v1110dev1-scoped-automated-diagnosis) · [ADR-0029](../decisions/0029-scoped-network-diagnosis.md)

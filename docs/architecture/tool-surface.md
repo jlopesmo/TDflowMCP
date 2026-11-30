@@ -34,6 +34,14 @@ For the v1.3 diagnostic workflow, `tdflow_describe_network` accepts optional `di
 
 `tdflow_capture_network` requires `read` on an exact COMP and filters its direct children by their own read decisions. It returns a 960×640 schematic PNG and structured `nodes` and `edges`. Marker IDs identify rows within the response. Solid arrows are wires. Dotted leaders associate displaced labels with their actual positions. Wire rows give the source and target IDs and exact connector indexes. Y increases upward in the returned TouchDesigner coordinates. The diagram is limited to 64 shown nodes and 128 wires. `partial` reports an output limit on readable facts. `NETWORK_VISUAL_LIMIT` refuses an oversized inspection without counts. The independent diagram budget allows one request per second per component on Windows with TouchDesigner 2025.32440. [Network visual milestone](../milestones/v1.6-network-vision.md)
 
+### Scoped automated diagnosis
+
+Use `tdflow_describe_network` with `diagnosis: {targets: [...]}` when the operator paths are known. Each target names an exact direct child of the supplied COMP. Include up to eight targets and up to four optional `expected_inputs` per target. Each expected connection has `input`, `source` and `output` fields. The source is an exact direct child of the same COMP. Use this form through direct MCP, separately from `compact` and `diagnostics: true`.
+
+Each result uses `confirmed` for observed metadata and connector facts, `hypotheses` for possible stale or upstream causes, and `inconclusive` for missing evidence. An unavailable target has a positional result without a path. Expected sources require a readable, available output connector. Incomplete connector projections remain inconclusive.
+
+The `observation` provides an operator fingerprint, cook count and cook frame, plus a wiring hash when the projection is complete. Pass the prior observation as `previous` after a wiring change. Assessing stale status requires a complete wiring hash and a known cook. The current wire state may be confirmed independently of a possible stale error. Validate the error on the next normal cook. The optional `operator_use` is passive curated guidance from the verified runtime catalog. [ADR-0029](../decisions/0029-scoped-network-diagnosis.md)
+
 ## v1.2 component authoring
 
 - `tdflow_list_operator_types` reads a scoped COMP and lists installed, product-supported creation types. The catalog filters by name, family or a short curated purpose. It identifies types that need approval. Per-call grants and destination checks still determine creation. Optional `guidance: true` includes coverage, verified platform and build, and selected names, labels, styles and uses for covered types. `tdflow_get_parameters` gives actual parameter metadata and state on an instance.

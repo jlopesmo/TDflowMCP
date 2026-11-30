@@ -144,9 +144,11 @@ The owner approved dev5 source-only GLSL on 2026-11-29. The two stock pixel shad
 
 The exact v1.10.0 candidate passed all 19 packaged suites. The local candidate, independent reviews and observed CI are recorded for final owner review in draft PR #34. After owner authorization, the tagged release passed native acceptance under the recorded v1.10.0-only Claude Code retest waiver. Both hosted platforms independently verified the public downloads. [Candidate evidence](validation-index.md#v1100-release-candidate) · [Release PR](https://github.com/jlopesmo/TDflowMCP/pull/34)
 
-## v1.11 Advanced Diagnostics and Self-Correcting Workflows (Proposed)
+## v1.11 Advanced Diagnostics and Self-Correcting Workflows
 
 The owner deferred native GLSL compilation and execution from v1.10 to the next development cycle. The proposed increments cover scoped diagnosis, active performance profiling, stock-only native GLSL evaluation under ADR-0028, bounded visual feedback and verified repairs. Each active capability requires its own authorization and disposable evidence. [v1.11 proposal](../milestones/v1.11-advanced-diagnostics.md) · [Native GLSL proposal](../decisions/0028-disposable-native-glsl-evaluation.md)
+
+The owner approved dev1 scoped automated diagnosis after verified v1.10.0 publication. The first increment reads explicit targets, keeps native connector facts separate from possible causes, and measures false positives, abstention and request costs in disposable fixtures. The remaining increments await separate decisions. [ADR-0029](../decisions/0029-scoped-network-diagnosis.md) · [Dev1 evidence](validation-index.md#v1110dev1-scoped-automated-diagnosis)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 

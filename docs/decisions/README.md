@@ -38,6 +38,7 @@ Only Accepted ADRs bind implementation. Work that depends on a **Proposed** ADR 
 | [0026](0026-reviewed-component-interfaces.md) | Reviewed stock component interfaces and passive interface inspection | Conditionally Accepted by owner on 2026-11-29 for gated development and disposable evaluation |
 | [0027](0027-source-only-glsl-drafts.md) | Source-only pixel shader drafts and exact recipe interface review | Accepted by owner on 2026-11-29 for the verified source-only workflow |
 | [0028](0028-disposable-native-glsl-evaluation.md) | Separate disposable native GLSL compilation and execution evaluation | Proposed, deferred to v1.11 on 2026-11-29 |
+| [0029](0029-scoped-network-diagnosis.md) | Passive scoped network diagnosis and evidence classification | Conditionally Accepted by owner on 2026-11-29 for dev1 development and disposable evaluation |
 
 The requirements behind ADRs 0010–0013 are owner-approved. The designs of 0010–0013 are Conditionally Accepted (0011 on 2026-11-22, for Phase 1C).
 
