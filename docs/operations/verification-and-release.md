@@ -65,4 +65,6 @@ Both backfills passed on GitHub-hosted Windows and Ubuntu runners. The validatio
 
 **v1.10.0 compatibility exception (owner, 2026-11-29).** The owner scoped native verification to Windows with **TouchDesigner 2025.32440** and waived the latest-build test for v1.10.0 only. The approved disposition preserves all other gates. Candidate preparation and the dev-to-main review are authorized. Promotion, annotated tagging and public distribution of the release assets require the final owner decision. [Release decisions](../milestones/v1.10-release-readiness.md)
 
+**v1.10.0 live Claude Code retest exception (owner, 2026-11-29).** The owner waived the live Claude Code repetitions on the tagged package after the release candidate passed them. Equivalent candidate and tagged runtime inputs must be verified. The other packaged checks, including live Codex, and all packaging, security and hosted download gates apply. The exception expires with v1.10.0. [Owner decision and runtime comparison](../icm/validation-index.md#v1100-tagged-claude-code-retest-waiver)
+
 **Never:** release from `dev`, release an untested `.tox`, or claim compatibility with a TD build that was not tested.
