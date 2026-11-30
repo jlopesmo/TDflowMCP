@@ -497,3 +497,7 @@ The annotated tag points to merge commit `59b628fb665f2417d6e843a8b69485e7d511c1
 ### v1.11.0.dev1 scoped automated diagnosis
 
 The owner approved passive diagnosis after verified v1.10.0 publication. The existing network descriptor accepts exact direct-child targets and reports separate observations, hypotheses and inconclusive evidence. The disposable smoke run matched all eight seeded fault sets, recorded all three intended abstentions and observed that the later cook cleared the stale error. It verified unchanged cook counters and wiring during inspection. [Dev1 evidence](validation-index.md#v1110dev1-scoped-automated-diagnosis) · [ADR-0029](../decisions/0029-scoped-network-diagnosis.md)
+
+The corrected clean dev1 component passed 93 diagnostic checks, including a real one-call Codex evaluation on Windows TouchDesigner 2025.32440. Same-operator results were identical before and after an owner removed a hidden wire under a restricted read grant. Component-wide absence checks abstained on the 65-node fixture while a readable exact connection remained confirmable. [Clean dev1 diagnostics](validation-index.md#clean-dev1-diagnostic-evaluation)
+
+The dev1 evaluation component is `build/v1.11.0-dev1-verified/TDflowMCP.tox`, built from `45e5418`. Local Claude Code transport and restart checks used the installed CLI and VS Code extension engine. Live Claude Code model evaluation was not executed for dev1. [Packaged regression evidence](validation-index.md#packaged-regression-evaluation)
