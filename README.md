@@ -2,23 +2,22 @@
 
 A source-first, AI-powered TouchDesigner development environment: an MCP server packaged as a reusable `.tox`, with server-side permissions, agent identity, audit logging, approvals, a local browser dashboard, safe experimentation and optional Code Mode orchestration.
 
-> **TDflowMCP 1.9.0 was released for evaluation. [Download TDflowMCP-v1.9.0.tox](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.9.0/TDflowMCP-v1.9.0.tox).**
-> - Grouped reads fetch several known operators or named parameters within existing read grants. Grouped scalar and topology writes require a separately enabled disposable project, whole-plan approval and durable recovery records. [Release notes](docs/operations/release-notes-v1.9.0.md)
-> - The verified runtime is **Windows with TouchDesigner 2025.32440**. Native deadlines are cooperative, and authorization can change after an HTTP response has started. Inspect the audit before retrying a write with an uncertain outcome. [Accepted ADR-0022](docs/decisions/0022-agent-efficiency.md)
-> - Claude Code and Codex on Windows support consent-based Connect Agent without copying credentials. The server binds to `127.0.0.1` by default and enforces scopes, approvals and a durable audit.
-> - TOP capture and comparison require owner-locked TOPs with bypass off on them and their enclosing components. Approved Python runs in TouchDesigner with access to the host. The Codex desktop app remains outside the verified client scope.
-> - Earlier releases remain available. [v1.8.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.8.0) · [v1.7.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.7.0) · [v1.6.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.6.0) · [v1.5.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.5.0) · [v1.4.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.4.0) · [v1.3.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.3.0) · [v1.2.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.2.0) · [v1.1.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.1.0) · [v1.0.1](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.0.1) · [v1.0.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.0.0)
+> **TDflowMCP 1.10.0 is available for evaluation. [Download TDflowMCP-v1.10.0.tox](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.10.0/TDflowMCP-v1.10.0.tox).**
+> - Creative Workflows adds stock templates, scoped layout previews, bounded TOP and SOP patterns, passive component-interface inspection and offline GLSL drafts. [Release notes](docs/operations/release-notes-v1.10.0.md)
+> - Reviewed writes in the evaluation profiles require a separately enrolled disposable project. The owner reviews the exact operation before it runs. Keep the recovery receipt and inspect the audit if the outcome is uncertain. [Evaluation setup](docs/operations/install.md#creative-workflows-in-v1100)
+> - The verified runtime is **Windows with TouchDesigner 2025.32440**. Claude Code and Codex support consent-based Connect Agent. TDflowMCP listens on `127.0.0.1` following owner setup and enforces server-side permissions.
+> - Earlier releases remain available. [v1.9.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.9.0) · [v1.8.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.8.0) · [v1.7.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.7.0) · [v1.6.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.6.0) · [v1.5.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.5.0) · [v1.4.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.4.0) · [v1.3.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.3.0) · [v1.2.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.2.0) · [v1.1.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.1.0) · [v1.0.1](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.0.1) · [v1.0.0](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.0.0)
 
 ## Download and first run
 
-1. Download the versioned component. [TDflowMCP-v1.9.0.tox](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.9.0/TDflowMCP-v1.9.0.tox) · [Byte-identical compatibility download](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.9.0/TDflowMCP.tox)
-2. Run `Get-FileHash .\TDflowMCP-v1.9.0.tox -Algorithm SHA256` in PowerShell and compare the result with the value below. [Published checksums](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.9.0/SHA256SUMS)
+1. Download the versioned component. [TDflowMCP-v1.10.0.tox](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.10.0/TDflowMCP-v1.10.0.tox) · [Byte-identical compatibility download](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.10.0/TDflowMCP.tox)
+2. In PowerShell, run `Get-FileHash .\TDflowMCP-v1.10.0.tox -Algorithm SHA256` and compare it with the hash below. [Published checksums](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.10.0/SHA256SUMS)
 
-   `b4e08e94da85f5c09835085785602a23ab7b76f9a6c6c7f981371f0bbf9974c9`
+   `80702aff11b70f523c8901b21c080fd7147638f5524e5934e109ee5ca09b96c4`
 
-3. Save your TouchDesigner project, then drag the verified `.tox` into it. Use Windows with TouchDesigner 2025.32440, and try it first in a copy of a project.
+3. Import the verified component into a disposable Windows TouchDesigner 2025.32440 project for your first evaluation.
 
-GitHub-hosted Windows and Ubuntu runners independently verified both binaries, the manifest, the checksums and the installation guide. [Download verification](https://github.com/jlopesmo/TDflowMCP/actions/runs/46205484740) · [GitHub Release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.9.0)
+GitHub-hosted Windows and Ubuntu independently downloaded and verified all five public assets. [Download verification](https://github.com/jlopesmo/TDflowMCP/actions/runs/46332495388) · [GitHub Release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.10.0)
 
 Then, in TouchDesigner:
 
@@ -27,13 +26,7 @@ Then, in TouchDesigner:
 3. Pulse **Copy Agent Prompt** and paste it into a **new** Claude Code or Codex chat. The agent verifies access with `tdflow_whoami` and awaits your task.
 4. Use **Open Dashboard → Capabilities** to review or change supported agent permissions.
 
-The browser dashboard is optional for initial setup. Keep TouchDesigner open and unminimized while an agent modifies the project. [v1.9.0 installation guide](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.9.0/INSTALL.md)
-
-## v1.10.0 release candidate
-
-The frozen Creative Workflows scope includes stock component templates, scoped layout previews, bounded TOP and SOP patterns, component interface inspection, and source-only GLSL drafts. Reviewed writes in the evaluation profiles need a separately enrolled disposable project. The public download above is v1.9.0 until the v1.10.0 release is approved and verified. [Candidate release notes](docs/operations/release-notes-v1.10.0.md) · [Evaluation setup](docs/operations/install.md#creative-workflows-in-v1100)
-
-**User experience** (Windows with Claude Code or Codex, verified): drag the TDflowMCP `.tox` into a project → the compatibility checks run → pulse **Connect Agent** and approve the plan in TouchDesigner (Claude Code and Codex are configured with no token to copy; other agents get a short manual setup) → pulse **Copy Agent Prompt** and paste it as the first message of a new chat → work under enforced, audited scopes (see and change what each agent may do on the dashboard's **Capabilities** page; ask the agent "What can you do?") → resume later from verified handoffs.
+The browser dashboard is optional for initial setup. Keep TouchDesigner open and unminimized while an agent modifies the project. [v1.10.0 installation guide](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.10.0/INSTALL.md)
 
 ## Start here
 

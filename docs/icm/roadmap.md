@@ -142,7 +142,7 @@ The owner approved dev4 gated component interface development and disposable eva
 
 The owner approved dev5 source-only GLSL on 2026-11-29. The two stock pixel shader contracts, exact source and interface reviews, and both live authoring sessions passed disposable evaluation on Windows TouchDesigner 2025.32440. The owner froze scope at `7786188`, accepted ADR-0027 and approved public distribution of the existing disposable profiles and a v1.10.0-only compatibility waiver. Exact candidate acceptance and a dev-to-main PR precede the separate promotion decision. [Dev5 evidence](validation-index.md#v1100dev5-source-only-glsl) · [Release decisions](../milestones/v1.10-release-readiness.md)
 
-The exact v1.10.0 candidate passed all 19 packaged suites. The local candidate, independent reviews and observed CI are recorded for final owner review in draft PR #34. After promotion authorization, the tagged release still requires its own packaging, acceptance and hosted download verification. [Candidate evidence](validation-index.md#v1100-release-candidate) · [Release PR](https://github.com/jlopesmo/TDflowMCP/pull/34)
+The exact v1.10.0 candidate passed all 19 packaged suites. The local candidate, independent reviews and observed CI are recorded for final owner review in draft PR #34. After owner authorization, the tagged release passed native acceptance under the recorded v1.10.0-only Claude Code retest waiver. Both hosted platforms independently verified the public downloads. [Candidate evidence](validation-index.md#v1100-release-candidate) · [Release PR](https://github.com/jlopesmo/TDflowMCP/pull/34)
 
 ## v1.11 Advanced Diagnostics and Self-Correcting Workflows (Proposed)
 

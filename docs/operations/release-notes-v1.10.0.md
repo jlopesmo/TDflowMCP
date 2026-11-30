@@ -1,6 +1,6 @@
 # TDflowMCP v1.10.0 release notes
 
-**Status** · Release candidate awaiting owner approval. Feature scope is frozen at `7786188`. [Release decisions](../milestones/v1.10-release-readiness.md)
+**Status** · Published for evaluation on 2026-11-29. Feature scope is frozen at `7786188`. [Release decisions](../milestones/v1.10-release-readiness.md)
 
 ## Creative Workflows
 
@@ -17,3 +17,7 @@ The Windows release verification scope is **TouchDesigner 2025.32440**. Windows 
 The scalar, topology, template, layout, pattern and interface write profiles are included for public evaluation with existing disposable enrollment, native eligibility, scoped permissions, owner approvals, audit and recovery controls. Layout previews and interface reads use the ordinary read path. [Onboarding and enrollment](install.md#creative-workflows-in-v1100) · [Security model](../architecture/security-model.md)
 
 Native deadlines remain cooperative. If an approved operation yields an uncertain result or a withheld response, inspect the durable audit record and the disposable graph before retrying. GLSL's static checks cover source structure and interface agreement. Native compilation, driver behavior and visual output require separate verification. [Accepted GLSL contract](../decisions/0027-source-only-glsl-drafts.md) · [Grouped operation limits](../decisions/0022-agent-efficiency.md)
+
+## Downloads
+
+Both component filenames contain the verified tagged bytes. [Versioned component](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.10.0/TDflowMCP-v1.10.0.tox) · [Installation guide](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.10.0/INSTALL.md) · [Checksums](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.10.0/SHA256SUMS) · [Independent download verification](https://github.com/jlopesmo/TDflowMCP/actions/runs/46332495388)
