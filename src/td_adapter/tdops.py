@@ -1098,6 +1098,21 @@ class TDAdapter(Adapter):
                 != len(target.get("expected_inputs", ())) for target in targets):
             raise ToolFailure("INVALID_ARGS", "Use each target and each of its expected input indexes once.")
         visible = self._compact_known_paths(root.path, paths, 1, scoped_readable, check_budget)
+        # Negative wiring facts need whole-component visibility. A target's response must not distinguish
+        # an unreadable connected peer from an empty input when both are outside the visible projection.
+        child_count = getattr(root, "numChildren", None) if visible else None
+        network_readable = False
+        if type(child_count) is int and 0 <= child_count <= INS.MAX_DIAGNOSIS_SIBLINGS:
+            siblings = root.children
+            check_budget()
+            network_readable = len(siblings) == child_count
+            for start in range(0, child_count, 8):
+                check_budget()
+                batch = siblings[start:start + 8]
+                if len(scoped_readable([self._facts(child, "read") for child in batch])) != len(batch):
+                    network_readable = False
+                    break
+        check_budget()
         source_paths = [entry["source"] for target in targets if target["path"] in visible
                         for entry in target.get("expected_inputs", ())]
         sources = self._compact_known_paths(root.path, source_paths, 1, scoped_readable, check_budget)
@@ -1122,6 +1137,7 @@ class TDAdapter(Adapter):
             guide = GUIDES.guidance_for(op.OPType) if use_guides else None
             samples[path] = {
                 "type": op.OPType, "family": op.family, "wiring": wiring,
+                "network_readable": network_readable,
                 "inputs": [peer["path"] for row in wiring["rows"] for peer in row["peers"]],
                 "expected_sources": [entry["output"] in output_indexes.get(entry["source"], ())
                                      for entry in target.get("expected_inputs", ())],

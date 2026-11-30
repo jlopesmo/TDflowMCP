@@ -796,6 +796,9 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(denied["structuredContent"]["code"], "INVALID_ARGS")
         self.assertEqual(self.ad.executed, [])
         self.ad.execute = lambda *_args: {"diagnosis": [{"path": target["path"]}]}
+        before = {"operator_fingerprint": "a" * 64, "cook_count": 1, "cook_frame": -1, "wiring_sha256": "b" * 64}
+        previous = {"path": path, "diagnosis": {"targets": [dict(target, previous=before)]}}
+        self.assertFalse(self.eng.call(self.tid, "tdflow_describe_network", previous)["isError"])
         append = self.store.append
 
         def revoke_after_outcome(kind, *args, **kwargs):

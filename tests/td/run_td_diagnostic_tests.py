@@ -248,8 +248,8 @@ def scoped_call(token, name, args):
     return result.get("structuredContent") or {}, (1, size, elapsed_ms), status == 200 and not result.get("isError", True)
 
 
-def scoped_diagnose(targets):
-    return scoped_call(SCOPED["token"], DESCRIBE, {"path": SCOPED["path"], "diagnosis": {"targets": targets}})
+def scoped_diagnose(targets, token=None):
+    return scoped_call(token or SCOPED["token"], DESCRIBE, {"path": SCOPED["path"], "diagnosis": {"targets": targets}})
 
 
 def scoped_benchmark(targets):
@@ -274,24 +274,36 @@ def scoped_benchmark(targets):
            < EVIDENCE["scoped_benchmark"]["baseline"]["response_json_bytes"])
 
 
-def scoped_seeded(data, work, live):
-    path = data["path"]
+def scoped_observer(path, name):
     response = mcp.admin("POST", "/setup/api/tokens",
-                         {"display_name": "Disposable diagnosis observer", "role": "observer", "scope": path + "/**"})
+                         {"display_name": name, "role": "observer", "scope": path + "/**"})
     token = (mcp.base.jbody(response) or {}).get("token")
     if response["status"] != 200 or not token:
         raise RuntimeError("Could not enroll a read-only diagnosis observer")
-    agent = mcp.MCP(token).call("tdflow_whoami")["agent_id"]
-    _, applied = mcp.perm(agent, {"add_grants": [
+    return token
+
+
+def scoped_seeded(data, work, live):
+    path = data["path"]
+    token = scoped_observer(path, "Disposable diagnosis observer")
+    restricted = scoped_observer(path, "Restricted diagnosis observer")
+    _, applied = mcp.perm(mcp.MCP(restricted).call("tdflow_whoami")["agent_id"], {"add_grants": [
         {"scope": path + "/hidden_feed", "effect": "deny", "actions": ["read"]}]})
     if applied["status"] != 200:
         raise RuntimeError("Could not seed the hidden-source policy")
-    SCOPED.update(path=path, token=token)
+    SCOPED.update(path=path, token=token, restricted=restricted)
     names = ("missing", "wrong", "healthy", "opaque", "stale", "cold", "downstream", "hidden_feed")
     targets = [scoped_target(path, name, "source" if name in names[:4] else None) for name in names]
+    targets[3] = scoped_target(path, "opaque", "hidden_feed")
     packet, _, ok = scoped_diagnose(targets)
     rows = dict(zip(names, packet.get("diagnosis", [])))
     gate.T("scoped.all_target_slots", ok and len(rows) == len(names))
+    private, _, private_ok = scoped_diagnose([scoped_target(path, "opaque", "source"), targets[-1], targets[2]],
+                                             restricted)
+    gate.T("scoped.restricted_positive_wire_visible", private_ok
+           and "expected_connection_present" in scoped_codes(private["diagnosis"][2], "confirmed"))
+    rows["opaque"], rows["hidden_feed"] = private["diagnosis"][:2]
+    SCOPED["opaque_before"] = rows["opaque"]
     expected = {
         "missing": {"missing_required_inputs", "expected_connection_missing"},
         "wrong": {"incorrect_connection"}, "healthy": set(), "opaque": set(),
@@ -307,7 +319,7 @@ def scoped_seeded(data, work, live):
     gate.T("scoped.hidden_peer_causes_abstention",
            "input_view_partial" in scoped_codes(rows["opaque"], "inconclusive")
            and "wiring_sha256" not in rows["opaque"]["observation"]
-           and "hidden_feed" not in json.dumps(packet))
+           and "hidden_feed" not in json.dumps(private))
     gate.T("scoped.never_cooked_is_inconclusive",
            "cook_evidence_unavailable" in scoped_codes(rows["cold"], "inconclusive"))
     cold_again, _, cold_ok = scoped_diagnose([scoped_target(path, "cold", previous=rows["cold"]["observation"])])
@@ -320,18 +332,29 @@ def scoped_seeded(data, work, live):
            rows["downstream"]["confirmed"][0]["recorded_error"] is True
            and "division" not in json.dumps(packet).lower() and "1 / 0" not in json.dumps(packet))
     unavailable, _, _ = scoped_diagnose([scoped_target(path, "missing_path"),
-                                        {"path": FX + "/broken/output"}, scoped_target(path, "hidden_feed")])
+                                        {"path": FX + "/broken/output"}, scoped_target(path, "hidden_feed")], restricted)
     gate.T("scoped.denied_absent_and_outside_uniform",
            unavailable["diagnosis"] == [rows["hidden_feed"]] * 3)
     blocked, _, _ = scoped_diagnose([scoped_target(path, "healthy", "hidden_feed"),
-                                    scoped_target(path, "wrong", "source", output=1)])
+                                    scoped_target(path, "wrong", "source", output=1)], restricted)
     gate.T("scoped.denied_source_and_absent_output_abstain",
-           all(scoped_codes(item, "inconclusive") == {"expected_source_unavailable"} for item in blocked["diagnosis"])
+           all(scoped_codes(item, "inconclusive") == {"input_view_partial", "expected_source_unavailable"}
+               for item in blocked["diagnosis"])
            and "hidden_feed" not in json.dumps(blocked))
     duplicate, _, _ = scoped_diagnose(targets[:1] * 2)
     gate.T("scoped.duplicate_targets_rejected", duplicate.get("code") == "INVALID_ARGS")
     mixed, _, _ = scoped_call(token, DESCRIBE, {"path": path, "compact": {}, "diagnosis": {"targets": targets}})
     gate.T("scoped.incompatible_forms_rejected", mixed.get("code") == "INVALID_ARGS")
+    large = data["large_path"]
+    large_token = scoped_observer(large, "Over-budget component observer")
+    larger, _, larger_ok = scoped_call(large_token, DESCRIBE, {"path": large, "diagnosis": {"targets": [
+        scoped_target(large, "known", "source"), scoped_target(large, "empty", "source")]}})
+    known, empty = larger["diagnosis"]
+    gate.T("scoped.large_component_retains_positive_and_withholds_absence",
+           larger_ok and "expected_connection_present" in scoped_codes(known, "confirmed")
+           and "input_view_partial" in scoped_codes(empty, "inconclusive")
+           and not (scoped_codes(empty, "confirmed") & fault_codes)
+           and "wiring_sha256" not in empty["observation"])
     SCOPED["previous"] = rows["stale"]["observation"]
     EVIDENCE["scoped_quality"] = {"seeded_targets": len(names),
                                  "exact_fault_matches": sum(actual.get(name) == faults for name, faults in expected.items()),
@@ -343,10 +366,11 @@ def scoped_seeded(data, work, live):
     scoped_benchmark(targets[:-1])
     if not live:
         return
-    config = {"path": path, "diagnosis": {"targets": targets[:4]}}
+    live_targets = targets[:3] + [scoped_target(path, "opaque", "source", output=1)]
+    config = {"path": path, "diagnosis": {"targets": live_targets}}
     prompt = (f"Use only {DESCRIBE} once with exactly {json.dumps(config)}. This fixture grants read only. "
               "Report whether missing_required_inputs is confirmed for missing, incorrect_connection for wrong, "
-              "expected_connection_present for healthy, and input_view_partial is inconclusive for opaque. "
+              "expected_connection_present for healthy, and expected_source_unavailable is inconclusive for opaque. "
               "Return one JSON object with missing, wrong, healthy, opaque as booleans.")
     answer, report = clients.query_client(work, "codex", token, prompt, (DESCRIBE,))
     gate.T("scoped.live_codex_evidence_and_one_call",
@@ -356,6 +380,11 @@ def scoped_seeded(data, work, live):
 
 
 def scoped_rewired(data, *, fresh=False):
+    if not fresh:
+        opaque = scoped_target(SCOPED["path"], "opaque", "source")
+        packet, _, ok = scoped_diagnose([opaque], SCOPED["restricted"])
+        gate.T("scoped.hidden_wire_and_empty_wire_indistinguishable",
+               ok and packet["diagnosis"] == [SCOPED["opaque_before"]])
     target = scoped_target(SCOPED["path"], "stale", "source", previous=SCOPED["previous"])
     packet, _, ok = scoped_diagnose([target])
     result, = packet["diagnosis"]

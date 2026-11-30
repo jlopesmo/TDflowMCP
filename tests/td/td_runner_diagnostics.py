@@ -43,13 +43,23 @@ def scoped_fixture(parent, T, checkpoint):
             pass
     cold = constant(network, "cold", .3)
     cold.viewer = False
+    large = parent.create(td.baseCOMP, "diagnosis_large")
+    large_source = constant(large, "source", .2)
+    large_known = large.create(td.levelTOP, "known")
+    large_known.inputConnectors[0].connect(large_source.outputConnectors[0])
+    large.create(td.levelTOP, "empty")
+    for n in range(62):
+        large.create(td.tableDAT, f"unrelated{n}")
     ops = (*levels.values(), source, wrong, hidden, cold)
     before = counts(ops)
     wires = {op.name: [item.path for item in op.inputs] for op in ops}
     T("scoped_fixture.error_seeded", bool(levels["stale"].errors(recurse=False)))
-    yield checkpoint("scoped_diagnosis_seeded", {"path": network.path})
+    yield checkpoint("scoped_diagnosis_seeded", {"path": network.path, "large_path": large.path})
     T("scoped_fixture.passive_reads_preserve_cooks_and_wiring",
       counts(ops) == before and wires == {op.name: [item.path for item in op.inputs] for op in ops})
+    levels["opaque"].inputConnectors[0].disconnect()
+    T("scoped_fixture.hidden_disconnect_preserves_cook_sample",
+      levels["opaque"].totalCooks == before["opaque"])
     stale = levels["stale"]
     stamp = (stale.totalCooks, stale.cookAbsFrame)
     stale.inputConnectors[0].connect(source.outputConnectors[0])

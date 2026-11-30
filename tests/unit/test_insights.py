@@ -63,11 +63,12 @@ class InsightTests(unittest.TestCase):
         self.assertEqual([entry["path"] for entry in result["performance"]["top"]], ["/p/up", "/p/out"])
 
     @staticmethod
-    def sample(source=None, *, complete=True, error=False, count=4, fingerprint="a" * 64):
+    def sample(source=None, *, complete=True, error=False, count=4, fingerprint="a" * 64, network_readable=True):
         peers = [{"path": source, "index": 0}] if source else []
         return {"type": "levelTOP", "family": "TOP", "wiring": {"truncated": False, "rows": [
             {"index": 0, "complete": complete, "peers": peers}]},
             "inputs": [source] if source else [], "expected_sources": [True], "minimum_inputs": 1,
+            "network_readable": network_readable,
             "cook_count": count, "cook_frame": 23 if count else None, "operator_fingerprint": fingerprint,
             "error": error, "warning": False}
 
@@ -106,6 +107,14 @@ class InsightTests(unittest.TestCase):
         target["previous"].pop("wiring_sha256")
         result, = I.diagnose([target], {"/p/out": self.sample("/p/source", error=True)})
         self.assertEqual(result["hypotheses"], [])
+
+    def test_restricted_scope_makes_hidden_and_empty_connections_indistinguishable(self):
+        target = {"path": "/p/out", "expected_inputs": [{"input": 0, "output": 0, "source": "/p/public"}]}
+        hidden = I.diagnose([target], {"/p/out": self.sample(complete=False, network_readable=False)})
+        empty = I.diagnose([target], {"/p/out": self.sample(complete=True, network_readable=False)})
+        self.assertEqual(hidden, empty)
+        visible, = I.diagnose([target], {"/p/out": self.sample("/p/public", network_readable=False)})
+        self.assertIn("expected_connection_present", [fact["code"] for fact in visible["confirmed"]])
 
     def test_upstream_fault_is_a_lead_even_when_the_target_reports_an_error(self):
         result, upstream = I.diagnose([{"path": "/p/out"}, {"path": "/p/up"}],

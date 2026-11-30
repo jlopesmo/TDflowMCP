@@ -21,6 +21,7 @@ MAX_FINDINGS = 12
 MAX_DIAGNOSIS_TARGETS = 8
 MAX_DIAGNOSIS_INPUTS = 4
 MAX_DIAGNOSIS_BYTES = 24 * 1024
+MAX_DIAGNOSIS_SIBLINGS = 64
 _REFERENCE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 
 
@@ -119,7 +120,8 @@ def _diagnose_operator(target, sample):
               "confirmed": confirmed, "hypotheses": hypotheses, "inconclusive": inconclusive}
     wiring = sample["wiring"]
     slots = {entry["index"]: entry for entry in wiring["rows"]}
-    complete = not wiring["truncated"] and all(slot["complete"] for slot in slots.values())
+    complete = sample["network_readable"] and not wiring["truncated"] and all(
+        slot["complete"] for slot in slots.values())
     connected = sum(len(slot["peers"]) for slot in slots.values()) if complete else None
     minimum = sample["minimum_inputs"]
     observation = {"cook_count": sample["cook_count"], "cook_frame": sample["cook_frame"],
@@ -144,10 +146,10 @@ def _diagnose_operator(target, sample):
         slot = slots.get(index)
         if not source_available:
             inconclusive.append({"code": "expected_source_unavailable", "input": index})
-        elif slot is None or not slot["complete"]:
-            inconclusive.append({"code": "input_slot_unavailable", "input": index})
-        elif {"path": expected["source"], "index": expected["output"]} in slot["peers"]:
+        elif slot and {"path": expected["source"], "index": expected["output"]} in slot["peers"]:
             confirmed.append({"code": "expected_connection_present", "expected": expected})
+        elif not complete or slot is None:
+            inconclusive.append({"code": "input_slot_unavailable", "input": index})
         else:
             peers = sorted(slot["peers"], key=lambda peer: (peer["path"], peer["index"]))
             confirmed.append({"code": "incorrect_connection" if peers else "expected_connection_missing",

@@ -356,7 +356,7 @@ def core_registry() -> Registry:
     prior_observation = obj({
         "operator_fingerprint": fingerprint, "wiring_sha256": fingerprint,
         "cook_count": {"type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991},
-        "cook_frame": {"type": ["number", "null"], "minimum": 0, "maximum": 9007199254740991},
+        "cook_frame": {"type": ["number", "null"], "minimum": -9007199254740991, "maximum": 9007199254740991},
     }, ["operator_fingerprint", "cook_count", "cook_frame"])
     diagnosis_target = obj({
         "path": PATH, "previous": prior_observation,
