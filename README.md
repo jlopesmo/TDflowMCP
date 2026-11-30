@@ -27,7 +27,11 @@ Then, in TouchDesigner:
 3. Pulse **Copy Agent Prompt** and paste it into a **new** Claude Code or Codex chat. The agent verifies access with `tdflow_whoami` and awaits your task.
 4. Use **Open Dashboard → Capabilities** to review or change supported agent permissions.
 
-The browser dashboard is optional for initial setup. Keep TouchDesigner open and unminimized while an agent modifies the project. [Installation and security details](docs/operations/install.md).
+The browser dashboard is optional for initial setup. Keep TouchDesigner open and unminimized while an agent modifies the project. [v1.9.0 installation guide](https://github.com/jlopesmo/TDflowMCP/releases/download/v1.9.0/INSTALL.md)
+
+## v1.10.0 release candidate
+
+The frozen Creative Workflows scope includes stock component templates, scoped layout previews, bounded TOP and SOP patterns, component interface inspection, and source-only GLSL drafts. Reviewed writes in the evaluation profiles need a separately enrolled disposable project. The public download above is v1.9.0 until the v1.10.0 release is approved and verified. [Candidate release notes](docs/operations/release-notes-v1.10.0.md) · [Evaluation setup](docs/operations/install.md#creative-workflows-in-v1100)
 
 **User experience** (Windows with Claude Code or Codex, verified): drag the TDflowMCP `.tox` into a project → the compatibility checks run → pulse **Connect Agent** and approve the plan in TouchDesigner (Claude Code and Codex are configured with no token to copy; other agents get a short manual setup) → pulse **Copy Agent Prompt** and paste it as the first message of a new chat → work under enforced, audited scopes (see and change what each agent may do on the dashboard's **Capabilities** page; ask the agent "What can you do?") → resume later from verified handoffs.
 

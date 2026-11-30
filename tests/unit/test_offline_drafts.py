@@ -6,7 +6,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from tdflowmcp import drafts
+from tdflowmcp import drafts, glsl_drafts
 from tdflowmcp.engine import Engine
 from tdflowmcp.identity import Identity
 from tdflowmcp.policy import Policy
@@ -63,7 +63,7 @@ class OfflineDraftTests(unittest.TestCase):
         return {k: d[k] for k in drafts.EXACT}
 
     def test_discovery_and_dedicated_grants_never_confer_graph_permissions(self):
-        self.assertEqual([r["family"] for r in self.call("guide")["families"]], list(drafts.FAMILIES))
+        self.assertEqual([r["family"] for r in self.call("guide")["families"]], list(drafts.SCRIPT_FAMILIES))
         self.assertEqual(self.create()["code"], "DENIED")
         self.grant("writer", author=False)
         self.assertEqual(self.create()["code"], "DENIED")
@@ -237,11 +237,65 @@ class OfflineDraftTests(unittest.TestCase):
             out = eng.call("writer-key", "tdflow_capabilities", {})["structuredContent"]
             return {entry["capability"] for entry in out["your_capabilities"]["available"]}
 
-        self.assertNotIn("Create and revise offline Script drafts", available())
+        self.assertNotIn("Create and revise offline drafts", available())
         self.grant()
-        self.assertIn("Create and revise offline Script drafts", available())
+        self.assertIn("Create and revise offline drafts", available())
         self.owner("revoke", {"agent": "writer", "scope": SCOPE})
-        self.assertNotIn("Create and revise offline Script drafts", available())
+        self.assertNotIn("Create and revise offline drafts", available())
+
+    def test_glsl_requires_recipe_and_uses_existing_grants_and_stock_source(self):
+        args = {"family": "GLSL_TOP", "scope": SCOPE, "title": "Color", "intended_target": SCOPE + "/look"}
+        recipe = {"name": "color_transform", "version": 1}
+        self.assertEqual(self.call("create", dict(args, recipe=recipe))["code"], "DENIED")
+        self.grant()
+        self.assertEqual(self.call("create", args)["code"], "INVALID_ARGS")
+        self.assertEqual(self.call("create", dict(args, recipe=dict(recipe, version=2)))["code"], "INVALID_ARGS")
+        self.assertEqual(self.create(recipe=recipe)["code"], "INVALID_ARGS")
+        d = self.call("create", dict(args, recipe=recipe))
+        self.assertTrue(d["static_ok"])
+        self.assertNotIn("syntax_ok", d)
+        view = self.call("get", {"id": d["id"]})
+        self.assertEqual(view["source"], glsl_drafts.RECIPES["color_transform"]["source"])
+        self.assertEqual((d["interface"], d["interface_sha256"]), glsl_drafts.contract("color_transform"))
+        self.assertEqual(self.call("get", {"id": d["id"]}, who="viewer")["code"], "DRAFT_NOT_FOUND")
+        self.assertEqual(self.call("revise", {**self.exact(d), "source": view["source"], "recipe": recipe})["code"], "INVALID_ARGS")
+
+    def test_glsl_review_binds_interface_and_source_and_preserves_legacy_privacy(self):
+        self.grant()
+        recipe = {"name": "two_input_crossfade", "version": 1}
+        stock = glsl_drafts.RECIPES[recipe["name"]]["source"]
+        invalid = stock.replace("sTD2DInputs[1]", "sTD2DInputs[2]")
+        d = self.call("create", {"family": "GLSL_TOP", "scope": SCOPE, "title": CANARY,
+                                 "recipe": recipe, "source": invalid})
+        self.assertFalse(d["static_ok"])
+        self.assertIn("INPUT_INDEX", {row["code"] for row in d["diagnostics"]})
+        self.assertEqual(self.call("submit", self.exact(d))["code"], "DRAFT_STATE")
+        revised = self.call("revise", {**self.exact(d), "source": stock + "// " + CANARY + "\n"})
+        self.assertTrue(revised["static_ok"])
+        self.assertEqual(revised["revision"], 2)
+        self.assertEqual(d["interface_sha256"], revised["interface_sha256"])
+        self.assertEqual(self.call("submit", self.exact(revised))["state"], "pending_offline")
+        latest = {**self.exact(revised), "interface_sha256": revised["interface_sha256"]}
+        for request in (self.exact(revised), dict(latest, interface_sha256="0" * 64), dict(latest, **self.exact(d))):
+            self.assertEqual(self.owner("decide", dict(request, decision="approved_offline"))["code"], "DRAFT_CONFLICT")
+        decision = self.owner("decide", dict(latest, decision="approved_offline"))
+        self.assertEqual(decision["offline_review"]["interface_sha256"], latest["interface_sha256"])
+        copy = self.owner("owner_export", latest)
+        self.assertEqual(copy["manifest"]["schema"], "tdflowmcp.offline-draft/2")
+        self.assertEqual(copy["manifest"]["review"], decision["offline_review"])
+        self.assertEqual(copy["manifest"]["sha256"], hashlib.sha256(copy["source"].encode()).hexdigest())
+        self.assertTrue(any(line.startswith("+// " + CANARY) for line in copy["diff"]["lines"]))
+        self.assertEqual(self.owner("owner_export", self.exact(revised))["code"], "DRAFT_CONFLICT")
+        self.st.close()
+        self.open_store()
+        self.assertEqual(self.owner("owner_export", latest)["manifest"], copy["manifest"])
+        current = self.call("revise", {**self.exact(revised), "source": stock})
+        self.assertNotIn("offline_review", current)
+        self.assertEqual(self.owner("owner_export", latest)["code"], "DRAFT_CONFLICT")
+        audit = json.dumps(self.st.events())
+        self.assertNotIn(CANARY, audit)
+        self.assertNotIn(latest["sha256"], audit)
+        self.assertNotIn(latest["interface_sha256"], audit)
 
     def test_audit_keeps_grant_and_revocation_history_with_exact_expiry(self):
         grant = self.grant(submit=False)["grant"]

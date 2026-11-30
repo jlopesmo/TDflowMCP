@@ -1,4 +1,4 @@
-"""Bounded text records for offline Script review. No TouchDesigner adapter or execution API."""
+"""Bounded text records for offline Script and shader review."""
 from __future__ import annotations
 
 import ast
@@ -10,10 +10,11 @@ import secrets
 import time
 import unicodedata
 
-from tdflowmcp import schema
+from tdflowmcp import glsl_drafts, schema
 from tdflowmcp.policy import Agent, Grant, Target
 
-FAMILIES = ("CHOP", "SOP", "TOP")
+SCRIPT_FAMILIES = ("CHOP", "SOP", "TOP")
+FAMILIES = (*SCRIPT_FAMILIES, glsl_drafts.FAMILY)
 GRANTS = ("read", "author", "submit")
 MAX_BYTES, MAX_LINES, MAX_DRAFTS, MAX_REVISIONS = 12288, 400, 32, 100
 MAX_DRAFTS_PER_AGENT = 8
@@ -48,21 +49,25 @@ def closed(props, optional=()):
             "required": [key for key in props if key not in optional]}
 
 
+RECIPE = closed({"name": {"type": "string", "enum": list(glsl_drafts.RECIPES)},
+                 "version": {"type": "integer", "const": 1}})
 AGENT_SCHEMAS = {
     "guide": closed({"family": FAMILY}, ("family",)),
     "list": closed({}),
     "get": closed({"id": ID}),
     "create": closed({"family": FAMILY, "title": {"type": "string", "minLength": 1, "maxLength": 80},
-                      "scope": PATH, "intended_target": PATH, "source": SOURCE}, ("intended_target",)),
+                      "scope": PATH, "intended_target": PATH, "source": SOURCE, "recipe": RECIPE},
+                     ("intended_target", "source", "recipe")),
     "revise": closed({**EXACT, "source": SOURCE}),
     "submit": closed(EXACT),
 }
 OWNER_SCHEMAS = {
     "owner_list": closed({}),
     "owner_get": closed({"id": ID}),
-    "owner_export": closed(EXACT),
+    "owner_export": closed({**EXACT, "interface_sha256": HASH}, ("interface_sha256",)),
     "discard": closed({**EXACT, "confirmed": {"type": "boolean", "const": True}}),
-    "decide": closed({**EXACT, "decision": {"type": "string", "enum": ["approved_offline", "rejected"]}}),
+    "decide": closed({**EXACT, "interface_sha256": HASH,
+                      "decision": {"type": "string", "enum": ["approved_offline", "rejected"]}}, ("interface_sha256",)),
     "grant": closed({"agent": AGENT, "scope": PATH,
                      "minutes": {"type": "integer", "minimum": 1, "maximum": 120},
                      **{permission: {"type": "boolean"} for permission in GRANTS}}),
@@ -98,13 +103,17 @@ def _encode(source):
         fail("DRAFT_TEXT", "Source must be UTF-8 text.")
 
 
-def inspect_source(source):
+def inspect_source(source, interface=None):
     raw = _encode(source)
     if not raw or len(raw) > MAX_BYTES or source.count("\n") >= MAX_LINES:
         fail("DRAFT_LIMIT", "Source exceeds the offline byte or line limit.")
     if any(unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") and ch not in "\n\t" for ch in source):
         fail("DRAFT_TEXT", "Use LF newlines and visible text. Hidden control characters are refused.")
-    result = {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw), "syntax_ok": True}
+    result = {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
+    if interface is not None:
+        diagnostics = glsl_drafts.validate(source, interface)
+        return dict(result, static_ok=not diagnostics, diagnostics=diagnostics, validation_profile=glsl_drafts.PROFILE)
+    result["syntax_ok"] = True
     try:
         ast.parse(source, filename="<offline draft>", mode="exec")
     except SyntaxError as exc:
@@ -131,11 +140,32 @@ def _diff(previous, current):
 def _guide(family):
     hints = {"CHOP": "Plan channels and sample counts.", "SOP": "Plan geometry and attributes.",
              "TOP": "Plan the input and output image format."}
-    return {"families": [dict(family=f, guidance=hints[f], template="def onCook(scriptOp):\n    return\n")
-                         for f in FAMILIES if family is None or family == f],
-            "validation": "Bounded syntax parsing only. Runtime behavior is unverified.", "warning": WARNING,
-            "limits": {"bytes": MAX_BYTES, "lines": MAX_LINES, "drafts": MAX_DRAFTS,
-                       "drafts_per_author": MAX_DRAFTS_PER_AGENT, "revisions": MAX_REVISIONS}}
+    result = {"families": [dict(family=f, guidance=hints[f], template="def onCook(scriptOp):\n    return\n")
+                           for f in SCRIPT_FAMILIES if family is None or family == f],
+              "validation": "Bounded static checks only. Runtime behavior is unverified.",
+              "warning": glsl_drafts.WARNING if family == glsl_drafts.FAMILY else WARNING,
+              "limits": {"bytes": MAX_BYTES, "lines": MAX_LINES, "drafts": MAX_DRAFTS,
+                         "drafts_per_author": MAX_DRAFTS_PER_AGENT, "revisions": MAX_REVISIONS}}
+    if family is None or family == glsl_drafts.FAMILY:
+        result["glsl"] = {"family": glsl_drafts.FAMILY, "recipes": glsl_drafts.recipes(),
+                          "guidance": glsl_drafts.GUIDANCE, "validation_profile": glsl_drafts.PROFILE,
+                          "warning": glsl_drafts.WARNING}
+    return result
+
+
+def _draft_source(args):
+    if args["family"] != glsl_drafts.FAMILY:
+        if "recipe" in args or "source" not in args:
+            fail("INVALID_ARGS", "Script drafts require source and use their existing family guidance.")
+        return args["source"], {}
+    recipe = args.get("recipe")
+    if not recipe:
+        fail("INVALID_ARGS", "Choose an exact GLSL recipe and version.")
+    name = recipe["name"]
+    interface, digest = glsl_drafts.contract(name)
+    return args.get("source", glsl_drafts.RECIPES[name]["source"]), {
+        "recipe": recipe, "interface": interface, "interface_sha256": digest,
+    }
 
 
 class Workspace:
@@ -296,7 +326,7 @@ class Workspace:
         if action in ("list", "owner_list"):
             data = {"drafts": self._list()}
             if action == "owner_list":
-                data.update(grants=self._owner_grants(), warning=WARNING)
+                data.update(grants=self._owner_grants(), warning=WARNING, glsl_warning=glsl_drafts.WARNING)
             return data
         if action == "grant":
             return self._grant(args)
@@ -306,6 +336,7 @@ class Workspace:
             scope, target = args["scope"], args.get("intended_target")
             if not self._permitted(scope, target, "read", "author"):
                 fail("DENIED", "The draft scope or intended target is inaccessible.")
+            source, facts = _draft_source(args)
             records = list(self._records())
             if len(records) >= MAX_DRAFTS:
                 fail("DRAFT_LIMIT", "The project has reached the draft count limit.")
@@ -317,8 +348,8 @@ class Workspace:
             _encode(title)
             d = {"id": secrets.token_hex(16), "agent": self.agent_id, "scope": scope, "intended_target": target,
                  "family": args["family"], "title": title, "created_at": self.now, "updated_at": self.now,
-                 "revision": 1, "state": "draft", "reviewed_at": None, "previous": None, "source": args["source"],
-                 **inspect_source(args["source"])}
+                 "revision": 1, "state": "draft", "reviewed_at": None, "previous": None, "source": source,
+                 **facts, **inspect_source(source, facts.get("interface"))}
             self._save(d)
             return self._view(d)
         d = self._get(args["id"])
@@ -330,6 +361,9 @@ class Workspace:
         if self.agent_id is not None and self.agent_id != d["agent"]:
             fail("DENIED", "Only the original author can revise or submit this draft.")
         self._exact(args, d)
+        shader = d["family"] == glsl_drafts.FAMILY
+        if shader and action in ("decide", "owner_export") and args.get("interface_sha256") != d["interface_sha256"]:
+            fail("DRAFT_CONFLICT", "Review the exact shader interface hash before deciding or copying.")
         if action == "discard":
             self.db.execute("DELETE FROM script_drafts WHERE project=? AND id=?", (self.project, d["id"]))
             return {"id": d["id"], "revision": d["revision"], "state": "discarded"}
@@ -337,21 +371,28 @@ class Workspace:
             if d["state"] != "approved_offline":
                 fail("DRAFT_STATE", "Only the currently reviewed revision can be copied.")
             keys = ("id", "revision", "sha256", "family", "scope", "intended_target", "bytes")
+            manifest = {"schema": "tdflowmcp.offline-draft/1", "project": self.project, **{k: d[k] for k in keys},
+                        "disposition": "approved_offline", "warning": WARNING}
+            if shader:
+                manifest.update(schema="tdflowmcp.offline-draft/2", recipe=d["recipe"], interface=d["interface"],
+                                interface_sha256=d["interface_sha256"], validation_profile=d["validation_profile"],
+                                review=d["offline_review"], warning=glsl_drafts.WARNING)
             return {**self._view(d, source=True),
-                    "manifest": {"schema": "tdflowmcp.offline-draft/1", "project": self.project,
-                                 **{k: d[k] for k in keys}, "disposition": "approved_offline", "warning": WARNING}}
+                    "manifest": manifest}
         if action == "revise":
             if d["revision"] >= MAX_REVISIONS:
                 fail("DRAFT_LIMIT", "This draft has reached the revision limit.")
-            facts = inspect_source(args["source"])
+            facts = inspect_source(args["source"], d.get("interface"))
             if facts["sha256"] == d["sha256"]:
                 fail("DRAFT_CONFLICT", "The source is unchanged.")
             d.pop("diagnostic", None)
+            d.pop("offline_review", None)
             d.update(facts, revision=d["revision"] + 1, previous=d["source"], source=args["source"],
                      state="draft", reviewed_at=None, submission_token=None)
         elif action == "submit":
-            if d["state"] != "draft" or not d["syntax_ok"]:
-                fail("DRAFT_STATE", "Submit a current draft with valid offline syntax.")
+            valid = d["static_ok"] if shader else d["syntax_ok"]
+            if d["state"] != "draft" or not valid:
+                fail("DRAFT_STATE", "Submit a current draft that passes its offline checks.")
             d.update(state="pending_offline", submission_token=self.token_id)
         else:
             if d["state"] != "pending_offline":
@@ -364,6 +405,9 @@ class Workspace:
                     fail("DENIED", "The submitting agent's draft permission is no longer active.")
                 self.grant_expiry = author.grant_expiry
             d.update(state=args["decision"], reviewed_at=self.now)
+            if shader:
+                d["offline_review"] = {**{key: d[key] for key in ("revision", "sha256", "interface_sha256", "reviewed_at")},
+                                       "decision": d["state"]}
         d["updated_at"] = self.now
         self._save(d)
         return self._view(d)

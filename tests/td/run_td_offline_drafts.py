@@ -20,6 +20,7 @@ import codex_engine
 import run_td_diagnostic_tests as diagnostic
 import run_td_gate_tests as gate
 import run_td_mcp_tests as mcp
+import run_td_network_intelligence as clients_mcp
 
 
 ROOT = Path(gate.ROOT)
@@ -99,11 +100,20 @@ def check_browser(work, expected, source):
           nested: document.querySelector('#draft-source').children.length,
           xss: Boolean(globalThis.tdflowOfflineProbe),
           warning: document.querySelector('#draft-warning').textContent,
-          hash: document.querySelector('#draft-hash').textContent
+          hash: document.querySelector('#draft-hash').textContent,
+          interface: document.querySelector('#draft-interface')?.textContent || '',
+          interfaceHash: document.querySelector('#draft-interface-hash')?.textContent || '',
+          diagnostic: document.querySelector('#draft-diagnostic').textContent
         })""")
         gate.T("drafts.browser_renders_exact_text_and_no_html", evidence["source"] == source
                and evidence["nested"] == 0 and not evidence["xss"] and expected["sha256"] in evidence["hash"])
         gate.T("drafts.browser_shows_host_warning", "host access" in evidence["warning"] and "Undo" in evidence["warning"])
+        shader = expected.get("interface_sha256")
+        if shader:
+            interface = json.loads(evidence["interface"])
+            gate.T("glsl.browser_exact_interface", shader in evidence["interfaceHash"]
+                   and interface == {"recipe": expected["recipe"], **expected["interface"]}
+                   and "Native compilation unverified" in evidence["diagnostic"])
         browser.js("document.querySelector('#draft-approve').click()")
         timeout = time.monotonic() + 12
         while time.monotonic() < timeout:
@@ -124,8 +134,12 @@ def check_browser(work, expected, source):
         if not browser.wait("draftClipboard.length === 2"):
             raise RuntimeError("The explicit manifest copy did not reach the clipboard stub.")
         copied = browser.js("draftClipboard")
+        manifest = json.loads(copied[1])
         gate.T("drafts.browser_explicit_copy_only_exact_text", copied[0] == source
-               and json.loads(copied[1])["sha256"] == expected["sha256"])
+               and manifest["sha256"] == expected["sha256"])
+        if shader:
+            gate.T("glsl.browser_copy_binds_both_hashes", manifest["interface_sha256"] == shader
+                   and manifest["review"] == view["offline_review"])
     finally:
         browser.close()
 
@@ -289,6 +303,93 @@ def ready_again(data, pid):
     gate.T("drafts.restarted_admin_session", result.get("state") == "approved" and bool(result.get("csrf")))
 
 
+def shader_args(name, **extra):
+    return {"family": "GLSL_TOP", "title": name, "scope": SCOPE, "intended_target": SCOPE + "/existing",
+            "recipe": {"name": name, "version": 1}, **extra}
+
+
+def shader_offline(work, clients):
+    token, aid = credentials("Disposable GLSL fixture", temporary=False)
+    actor = mcp.MCP(token)
+    args = shader_args("two_input_crossfade")
+    gate.T("glsl.no_inherited_author_grant", draft(actor, "create", args).get("code") == "DENIED")
+    if grant(aid)["status"] != 200:
+        raise RuntimeError("Disposable GLSL grants could not be issued")
+    guide = ok("glsl.guide", draft(actor, "guide", {"family": "GLSL_TOP"}))["glsl"]
+    recipes = {row["name"]: row for row in guide["recipes"]}
+    gate.T("glsl.stock_ports_and_uniforms", set(recipes) == {"color_transform", "two_input_crossfade"}
+           and [p["index"] for p in recipes["two_input_crossfade"]["interface"]["inputs"]] == [0, 1]
+           and [p["name"] for p in recipes["color_transform"]["interface"]["uniforms"]] == ["uGain", "uBias"]
+           and guide["validation_profile"] == "tdflowmcp.glsl-top-static/1")
+    gate.T("glsl.target_scope_enforced", draft(actor, "create", dict(args, intended_target=SCOPE + "/protected/hidden"))
+           .get("code") == "DENIED")
+    gate.T("glsl.no_native_payload_fields", draft(actor, "create", dict(args, compile=True)).get("code") == "INVALID_ARGS")
+    ordinary = mcp.MCP(mcp.TOKENS["E"])
+    denied = ordinary.call("tdflow_create_operator", {"parent": SCOPE, "type": "glslTOP", "name": "forbidden"})
+    gate.T("glsl.ordinary_native_create_refused", denied.get("rule_id") == "G2", code=denied.get("code"))
+    stock = recipes["two_input_crossfade"]["source"]
+    original = ok("glsl.records_static_failure", draft(actor, "create", dict(args, source=stock.replace("[1]", "[2]"))))
+    gate.T("glsl.invalid_revision_cannot_submit", not original["static_ok"]
+           and any(row["code"] == "INPUT_INDEX" and row.get("line") for row in original["diagnostics"])
+           and draft(actor, "submit", exact(original)).get("code") == "DRAFT_STATE")
+    source = stock + "// " + MARK + " <img src=x onerror=globalThis.tdflowOfflineProbe=1>\n"
+    fixed = ok("glsl.corrected_revision", draft(actor, "revise", {**exact(original), "source": source}))
+    view = ok("glsl.exact_source_and_diff", draft(actor, "get", {"id": fixed["id"]}))
+    shader_hash = fixed["interface_sha256"]
+    canonical = json.dumps(fixed["interface"], sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    gate.T("glsl.exact_contract_and_repaired_diff", view["source"] == source and fixed["static_ok"]
+           and fixed["sha256"] == hashlib.sha256(source.encode()).hexdigest() and fixed["revision"] == 2
+           and hashlib.sha256(canonical).hexdigest() == shader_hash == original["interface_sha256"]
+           and any(line.startswith("+// " + MARK) for line in view["diff"]["lines"]))
+    pending = ok("glsl.submit_exact", draft(actor, "submit", exact(fixed)))
+    approval = {**exact(pending), "decision": "approved_offline", "interface_sha256": shader_hash}
+    for label, wanted in (("stale", {**approval, **exact(original)}),
+                          ("wrong_interface", {**approval, "interface_sha256": "0" * 64}),
+                          ("missing_interface", {**exact(pending), "decision": "approved_offline"})):
+        result = body(mcp.admin("POST", URL + "/decide", wanted))
+        gate.T("glsl.refuses_" + label + "_review", result.get("code") == "DRAFT_CONFLICT")
+    check_browser(work, view, source)
+    exact_export = {**exact(fixed), "interface_sha256": shader_hash}
+    export = body(mcp.admin("POST", URL + "/copy", exact_export))
+    manifest = export.get("manifest", {})
+    gate.T("glsl.approval_exports_offline_source_only", export.get("source") == source
+           and manifest.get("schema") == "tdflowmcp.offline-draft/2"
+           and manifest.get("review", {}).get("decision") == "approved_offline")
+    audit = json.dumps(body(mcp.admin("POST", "/api/audit/search", {"limit": 200})))
+    gate.T("glsl.text_and_hashes_stay_outside_audit", all(value not in audit for value in (MARK, shader_hash, fixed["sha256"])))
+    STATE["glsl_exact"] = exact_export
+    if clients:
+        STATE["glsl_clients"] = shader_clients(work, recipes)
+
+
+def shader_clients(work, recipes):
+    evidence = {}
+    scenarios = (("claude", "color_transform", "original.rgb * uGain", "(original.rgb - vec3(0.25)) * uGain"),
+                 ("codex", "two_input_crossfade", "clamp(uMix, 0.0, 1.0)", "smoothstep(0.0, 1.0, uMix)"))
+    for client, name, previous, revised in scenarios:
+        token, aid = credentials("GLSL evaluation " + client)
+        directory = work / ("glsl-" + client)
+        directory.mkdir()
+        args = shader_args(name, title="Reviewed shader " + client)
+        prompt = (f"Use {TOOLS['guide']} with family GLSL_TOP. Create a stock draft via {TOOLS['create']} with exactly "
+                  f"{json.dumps(args)}. Use {TOOLS['get']} to read the source. Use {TOOLS['revise']} with its exact "
+                  f"revision and hash and replace only `{previous}` with `{revised}`. Read the revised draft and "
+                  f"submit it with {TOOLS['submit']} using its exact revision and hash. Return a JSON object containing id, "
+                  "revision, and state from the submit result. Stop after submitting the offline draft.")
+        answer, trace = clients_mcp.query_client(directory, client, token, prompt, tuple(TOOLS.values()))
+        rows = body(mcp.admin("GET", URL)).get("drafts", [])
+        candidate = next((row for row in rows if row["agent"] == aid and row["state"] == "pending_offline"), {})
+        if candidate:
+            candidate = body(mcp.admin("POST", URL + "/view", {"id": candidate["id"]}))
+        verified = (trace["client_ok"] and candidate.get("source") == recipes[name]["source"].replace(previous, revised)
+                    and candidate.get("static_ok") and candidate.get("revision") == 2
+                    and candidate.get("interface_sha256") == recipes[name]["interface_sha256"]
+                    and answer.get("id") == candidate.get("id") and answer.get("state") == "pending_offline")
+        gate.T("glsl.real_" + client + "_authored_revised_submitted", verified)
+        evidence[client] = {"calls": trace["calls"], "recipe": name, "verified": bool(verified)}
+    return evidence
+
+
 def restarted(data, pid):
     expected = STATE["exact"]
     c = mcp.MCP(STATE["token"])
@@ -300,6 +401,10 @@ def restarted(data, pid):
     denied = body(mcp.admin("POST", URL + "/decide", {**expected, "decision": "approved_offline"}))
     gate.T("drafts.no_review_replay_after_restart", denied.get("code") == "DRAFT_STATE")
     gate.T("drafts.restore_explicit_grant_for_move", grant(STATE["aid"])["status"] == 200)
+    if "glsl_exact" in STATE:
+        shader = body(mcp.admin("POST", URL + "/copy", STATE["glsl_exact"]))
+        gate.T("glsl.restart_persists_both_hashes", shader.get("state") == "approved_offline"
+               and shader.get("offline_review", {}).get("interface_sha256") == STATE["glsl_exact"]["interface_sha256"])
 
 
 def moved(data, pid):
@@ -314,6 +419,7 @@ def main():
     ap.add_argument("--tox", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--no-clients", action="store_true")
+    ap.add_argument("--glsl", action="store_true", help="Also exercise the GLSL source-only workspace.")
     args = ap.parse_args()
     if any(gate.oslisteners.other_listeners(port, 0) for port in gate.base.PORTS):
         raise SystemExit("A TouchDesigner fixture port is already in use.")
@@ -325,7 +431,7 @@ def main():
     for run in (first, second):
         run.mkdir()
         shutil.copyfile(HERE / "td_runner_offline_drafts.py", run / "td_runner_offline_drafts.py")
-    env = {"TDFLOW_PRIVATE_ROOT": str(work / "private")}
+    env = {"TDFLOW_PRIVATE_ROOT": str(work / "private"), "TDFLOW_DRAFT_FIXTURE_GLSL": "1" if args.glsl else ""}
     failures = []
 
     def fault(data, pid):
@@ -336,7 +442,8 @@ def main():
     initial = gate.launch("offline_drafts", str(tox), str(first), str(project), env,
                           {"setup_ready": mcp.cp_setup_ready, "pair_approved": mcp.cp_pair_approved,
                            "drafts_workflow": lambda _d, _p: exercise(work, project, first, not args.no_clients),
-                           "drafts_failed_audit": fault}, deadline_s=660)
+                           "drafts_glsl": lambda _d, _p: shader_offline(work, not args.no_clients),
+                           "drafts_failed_audit": fault}, deadline_s=1150 if args.glsl else 660)
     phases = [initial]
     saved = initial.get("drafts_toe")
     if saved and "exact" in STATE:
@@ -350,7 +457,8 @@ def main():
     faults = [fault for phase in phases for fault in phase.get("errors", [])]
     report = {"tox_sha256": hashlib.sha256(tox.read_bytes()).hexdigest(), "tests": all_checks,
               "builds": [p.get("td_build") for p in phases], "errors": faults,
-              "claude": STATE.get("claude"), "codex": STATE.get("codex"), "failures": failures}
+              "claude": STATE.get("claude"), "codex": STATE.get("codex"), "glsl_clients": STATE.get("glsl_clients"),
+              "failures": failures}
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({**{k: v for k, v in report.items() if k != "tests"}, "checks": len(all_checks)}))
     return 0 if len(phases) == 2 and all(p.get("tests") for p in phases) and not failures and not faults else 1

@@ -32,6 +32,7 @@ class SkillsTests(Base):
             K.verify_bundle({"tdflow-core/SKILL.md": TEXT + "x"}, EXPECTED)
         self.assertTrue(TEXT.startswith("---\nname: tdflow-core\n"))
         self.assertIn(f'tdflow-skill-version: "{SKILL_VERSION}"', TEXT)
+        self.assertIn(f"TDflowMCP skill version {SKILL_VERSION} (tool surface", TEXT)
         self.assertLess(len(TEXT.splitlines()), 500)
 
     def test_round_trip_install_update_uninstall(self):

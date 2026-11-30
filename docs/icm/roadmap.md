@@ -132,7 +132,21 @@ The v1.9.0 release candidate freezes dev3 at `79c81e3`. On 2026-11-28 the owner 
 
 ## v1.10 Creative Workflows
 
-The owner approved the first increment on 2026-11-28, and both hosted platforms verified the v1.9.0 downloads. Develop two reusable stock recipes with versioning, exact preview, construction, verification, recovery and benchmark evidence. Organization, procedural patterns, interfaces and GLSL remain separate proposed increments. [Milestone and acceptance criteria](../milestones/v1.10-creative-workflows.md)
+The owner approved the first increment on 2026-11-28, and both hosted platforms verified the v1.9.0 downloads. Dev1 delivered two reusable stock recipes with versioning, exact preview, construction, verification, recovery and benchmark evidence. [Milestone and acceptance criteria](../milestones/v1.10-creative-workflows.md)
+
+Dev1 uses a separate disposable launch opt-in and two fixed stock recipe versions. Packaged template checks and both live client workflows passed. The owner approved scoped layout previews and reviewed position-only updates for dev2 disposable evaluation on 2026-11-29. Later increments retain separate approval gates. [Dev1 evidence](validation-index.md#v1100dev1-clean-evaluation) · [Dev2 scope](../milestones/v1.10-creative-workflows.md#dev2-automatic-network-organization)
+
+The owner approved dev3 disposable evaluation on 2026-11-29. Fixed and configurable TOP and SOP patterns passed packaged output and recovery checks through the existing template, topology and layout paths. [Dev3 evidence](validation-index.md#v1100dev3-procedural-patterns)
+
+The owner approved dev4 gated component interface development and disposable evaluation on 2026-11-29. TOP, CHOP and SOP passed native consumer checks and exact recovery, with both live clients and all earlier packaged regressions verified. GLSL, executable effects and production enrollment retain separate approval gates. [Dev4 evidence](validation-index.md#v1100dev4-component-interfaces)
+
+The owner approved dev5 source-only GLSL on 2026-11-29. The two stock pixel shader contracts, exact source and interface reviews, and both live authoring sessions passed disposable evaluation on Windows TouchDesigner 2025.32440. The owner froze scope at `7786188`, accepted ADR-0027 and approved public distribution of the existing disposable profiles and a v1.10.0-only compatibility waiver. Exact candidate acceptance and a dev-to-main PR precede the separate promotion decision. [Dev5 evidence](validation-index.md#v1100dev5-source-only-glsl) · [Release decisions](../milestones/v1.10-release-readiness.md)
+
+The exact v1.10.0 candidate passed all 19 packaged suites. The local candidate, independent reviews and observed CI are recorded for final owner review in draft PR #34. After promotion authorization, the tagged release still requires its own packaging, acceptance and hosted download verification. [Candidate evidence](validation-index.md#v1100-release-candidate) · [Release PR](https://github.com/jlopesmo/TDflowMCP/pull/34)
+
+## v1.11 Advanced Diagnostics and Self-Correcting Workflows (Proposed)
+
+The owner deferred native GLSL compilation and execution from v1.10 to the next development cycle. The proposed increments cover scoped diagnosis, active performance profiling, stock-only native GLSL evaluation under ADR-0028, bounded visual feedback and verified repairs. Each active capability requires its own authorization and disposable evidence. [v1.11 proposal](../milestones/v1.11-advanced-diagnostics.md) · [Native GLSL proposal](../decisions/0028-disposable-native-glsl-evaluation.md)
 
 ## D28 — Codex acceptance and release of 1.0.1 (owner, GitHub Issue #3, 2026-11-25)
 

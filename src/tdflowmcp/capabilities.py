@@ -40,7 +40,7 @@ CAP_LABELS = {CAP_MEMORY_REPO_WRITE: "Write task records into the linked reposit
 GROUPS = (
     ("inspect", "Inspection"), ("edit", "Editing"), ("create", "Operator creation"), ("delete", "Deleting"),
     ("code", "Python and code"), ("experiments", "Experiments"), ("undo", "Undo"), ("save", "Project saving"),
-    ("memory", "Project memory"), ("coord", "Multi-agent coordination"), ("drafts", "Offline Script drafts"),
+    ("memory", "Project memory"), ("coord", "Multi-agent coordination"), ("drafts", "Offline drafts"),
     ("protected", "Always protected"),
     ("future", "Not implemented"),
 )
@@ -64,17 +64,17 @@ class Cap:
 
 
 CATALOG: Tuple[Cap, ...] = (
-    Cap("draft_guide", "drafts", "See offline Script templates and limits",
+    Cap("draft_guide", "drafts", "See offline Script templates and GLSL recipes",
         (DRAFTS.TOOL_NAMES["guide"],), kind="identity"),
-    Cap("draft_read", "drafts", "Read offline Script drafts",
+    Cap("draft_read", "drafts", "Read offline drafts",
         tuple(DRAFTS.TOOL_NAMES[key] for key in ("list", "get")), ("read",), kind="draft",
-        note="Requires a temporary draft read grant in the Script drafts tab."),
-    Cap("draft_author", "drafts", "Create and revise offline Script drafts",
+        note="Requires a temporary draft read grant in the Drafts tab."),
+    Cap("draft_author", "drafts", "Create and revise offline drafts",
         tuple(DRAFTS.TOOL_NAMES[key] for key in ("create", "revise")), ("read",), kind="draft",
-        note="Requires temporary draft author and read grants in the Script drafts tab."),
-    Cap("draft_submit", "drafts", "Submit an exact offline Script revision for owner review",
+        note="Requires temporary draft author and read grants in the Drafts tab."),
+    Cap("draft_submit", "drafts", "Submit an exact offline revision for owner review",
         (DRAFTS.TOOL_NAMES["submit"],), ("read",), kind="draft",
-        note="Requires temporary draft submit and read grants in the Script drafts tab."),
+        note="Requires temporary draft submit and read grants in the Drafts tab."),
     # ---- inspection -------------------------------------------------------------------------------------------
     Cap("identity", "inspect", "See its own identity, role and permissions",
         ("tdflow_whoami", "tdflow_capabilities"), kind="identity",
@@ -89,6 +89,13 @@ CATALOG: Tuple[Cap, ...] = (
     Cap("network_diagram", "inspect", "View a scoped network diagram", ("tdflow_capture_network",), ("read",),
         note="Rendered from readable nodes and wires on Windows with TouchDesigner 2025.32440. "
              "Shows one level of a component. One diagram per second per component."),
+    Cap("layout_preview", "inspect", "Preview network organization", ("tdflow_preview_layout",), ("read",),
+        note="Uses readable direct children and native wires on Windows with TouchDesigner 2025.32440."),
+    Cap("layout_apply", "edit", "Apply reviewed network positions", ("tdflow_apply_layout",), ("read", "update"),
+        approval="always", setting="layout_evaluation",
+        note="In an enrolled disposable network, approve the exact before and after coordinates."),
+    Cap("layout_undo", "undo", "Undo a reviewed network layout", ("tdflow_undo_layout",), ("read", "update"),
+        setting="layout_evaluation", note="Requires the exact audit sequence, current scope and matching native history."),
     # ---- editing ----------------------------------------------------------------------------------------------
     Cap("set_values", "edit", "Set constant parameter values", ("tdflow_set_parameters",), ("update",),
         note="Parameters that run code or name files are never plain values (see below)."),
@@ -104,6 +111,12 @@ CATALOG: Tuple[Cap, ...] = (
     Cap("undo_topology", "undo", "Undo a reviewed disposable topology", ("tdflow_undo_topology",),
         ("read", "update", "delete"), setting="topology_evaluation",
         note="Requires the exact group audit sequence, current grants and verified live topology."),
+    Cap("instantiate_template", "create", "Instantiate a reviewed stock component template",
+        ("tdflow_instantiate_template",), ("read", "create", "update", "delete"), approval="always",
+        setting="template_evaluation", note="Stock templates, patterns and component interfaces use their enrolled empty disposable Base COMP."),
+    Cap("undo_template", "undo", "Undo a reviewed stock component template", ("tdflow_undo_template",),
+        ("read", "update", "delete"), setting="template_evaluation",
+        note="Requires the exact template group audit sequence, current grants and verified live state."),
     Cap("wire", "edit", "Wire and unwire operators", ("tdflow_connect", "tdflow_disconnect"), ("update", "read")),
     Cap("dat_data", "edit", "Write text of data DATs", ("tdflow_set_dat_text",), ("update",),
         note="Table and Text DATs the user tagged 'tdflowdata'."),
@@ -205,7 +218,7 @@ def _inactive(cap: Cap, f: dict) -> bool:
     return f["active"] is not None and any(t not in f["active"] for t in cap.tools)
 
 
-EVALUATION_SETTINGS = frozenset({"scalar_evaluation", "topology_evaluation"})
+EVALUATION_SETTINGS = frozenset({"scalar_evaluation", "topology_evaluation", "template_evaluation", "layout_evaluation"})
 
 
 def _visible_catalog(facts):

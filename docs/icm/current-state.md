@@ -439,3 +439,53 @@ The untagged v1.9.0 candidate from clean source `e062b54` passed all 15 packaged
 ### v1.9.0 release
 
 The annotated `v1.9.0` tag points to PR #32's merge commit `c3beee3a1fdb57e71acb93031afce0c13ee5e49a`. The clean tagged build passed all 15 packaged suites on Windows with TouchDesigner 2025.32440. Grouped reads use the ordinary scoped read surface. Grouped scalar and topology mutations remain gated for disposable evaluation. GitHub-hosted Windows and Ubuntu verified the five public assets. The owner waived a newer TouchDesigner runtime check for v1.9.0 only. [Public release](https://github.com/jlopesmo/TDflowMCP/releases/tag/v1.9.0) · [Release receipts](validation-index.md#v190-tagged-release)
+
+### v1.10.0.dev1 stock templates
+
+The development source adds TOP color treatment and CHOP signal control recipes under a separate disposable launch gate. Targeted tests observed exact version and plan binding, policy denials before graph planning, partial recovery, receipt-failure audit quarantine and the final delivery check. A prototype on Windows TouchDesigner 2025.32440 produced the expected TOP pixels and recovered the original empty parent. [Dev1 validation](validation-index.md#v1100dev1-stock-template-development) · [ADR-0023](../decisions/0023-versioned-stock-templates.md)
+
+The clean evaluation build from `98a46d9` passed **169/169** template checks on Windows with TouchDesigner 2025.32440. Each recipe built and recovered at two distinct enrolled parents with matching native outputs. Real Claude Code and Codex each completed the approved plan, inspected all three child operators and restored the original empty parent. The local development artifact is `build/v1.10.0-dev1/TDflowMCP.tox`. [Evaluation receipts](validation-index.md#v1100dev1-clean-evaluation)
+
+All 15 existing packaged regression suites passed on the same dev1 binary, including isolated reruns of grouped reads and offline drafts with both real clients. The template tools remain gated for disposable evaluation. [Packaged regression receipts](validation-index.md#v1100dev1-clean-evaluation)
+
+### v1.10.0.dev2 network organization
+
+Targeted source checks verified deterministic organization for both directions, fixed anchors, branches, merges, cycles and disconnected nodes. A disposable native probe verified position writes and one exact TouchDesigner undo block in the end-of-frame context. The owner approved the gated dev2 increment. [ADR-0024](../decisions/0024-reviewed-network-organization.md) · [Development evidence](validation-index.md#v1100dev2-network-organization)
+
+The dev2 smoke build exposes read-only previews and separately gated reviewed position changes. The opted-in fixture verified the native state before and after application, exact recovery and rollback of a known failed write. The scoped result was identical after a denied node's position and wire changed. The corrected gate requires read authorization for the complete enrolled network and passed 101 packaged smoke checks. [Smoke results and measurements](validation-index.md#v1100dev2-network-organization)
+
+The clean dev2 evaluation artifact at `build/v1.10.0-dev2-reviewed/TDflowMCP.tox` passed **103/103** layout checks and the **169/169** dev1 template regression on Windows TouchDesigner 2025.32440. Real Claude Code and Codex each applied a reviewed layout, verified placement stability and recovered the original coordinates. [Clean package evidence](validation-index.md#v1100dev2-clean-package)
+
+All 15 existing packaged regression suites passed on the same binary. The evaluation remains on `dev` and the artifact is unpublished. [Packaged regression evidence](validation-index.md#v1100dev2-clean-package)
+
+### v1.10.0.dev3 procedural patterns
+
+The existing template tools build two stock procedural patterns in a separately enrolled disposable project on Windows TouchDesigner 2025.32440. Version 1 fixes the graph and horizontal placement. Version 2 supports two or three TOP branches or one to four SOP stages and horizontal or vertical placement. After the owner reviews the expanded graph, the server uses the existing topology execution and grouped recovery paths. [ADR-0025](../decisions/0025-bounded-procedural-patterns.md) · [Tool contract](../architecture/tool-surface.md#procedural-patterns)
+
+The clean evaluation package `build/v1.10.0-dev3/TDflowMCP.tox` passed **213/213** procedural pattern checks. A three-branch TOP produced the expected RGBA sample. The four-stage SOP translated 400 points by 2 on X. Both live clients reviewed a plan, instantiated and inspected it, confirmed stable placement and recovered the empty parent. All 24 benchmark trials verified native output and restoration. [Package and benchmark evidence](validation-index.md#v1100dev3-procedural-patterns)
+
+The same binary passed all 15 existing packaged regressions and the stock template and layout suites on the supported Windows runtime. The evaluation artifact is local to the `dev` checkout. [Packaged regression evidence](validation-index.md#dev3-packaged-regressions)
+
+### v1.10.0.dev4 component interfaces
+
+The owner approved gated development and disposable evaluation of improved component interfaces. A TOP probe verified native named ports, a custom control page with help text and the connected opacity effect after installing a separate expression. Native undo restored the empty network. A follow-up probe verified CHOP controls with an explicitly named channel and SOP port mappings with 400 input points. [ADR-0026](../decisions/0026-reviewed-component-interfaces.md) · [Validation](validation-index.md#v1100dev4-component-interfaces)
+
+The clean dev4 evaluation binary passed **192/192** component interface checks. It builds versioned TOP, CHOP and SOP interfaces with native named ports and documented controls. The passive interface view also works on existing components with authoring disabled. Both live clients independently inspected and operated a public control, then recovered the interface and the preceding empty network. [Package and benchmark evidence](validation-index.md#v1100dev4-component-interfaces)
+
+The same binary passed all earlier creative workflow suites and all 15 other packaged regressions on Windows TouchDesigner 2025.32440. The evaluation artifact is local to `dev`. [Packaged regression evidence](validation-index.md#dev4-packaged-regressions)
+
+### v1.10.0.dev5 source-only GLSL
+
+The owner approved offline GLSL development and disposable evaluation. A smoke package verified the existing draft workspace with both stock pixel shader interfaces, exact source and interface review, static diagnostics and an inactive native graph on Windows TouchDesigner 2025.32440. The separate native compilation and execution proposal is pending. [Dev5 evidence](validation-index.md#v1100dev5-source-only-glsl) · [Native proposal](../decisions/0028-disposable-native-glsl-evaluation.md)
+
+The corrected dev5 binary `build/v1.10.0-dev5-verified/TDflowMCP.tox` passed **135/135** offline draft checks, including both real GLSL authoring sessions. The recipes document ordered TOP ports and component controls. The shared draft workspace verifies the source, interface and review hashes without native shader creation. [Packaged evaluation](validation-index.md#v1100dev5-source-only-glsl)
+
+Dev5 recorded **2,752 passing checks across 19 packaged suites**. Offline drafts, MCP discovery and restart, onboarding and diagnostics passed on the corrected binary. The remaining suites passed on the first clean binary with identical runtime modules. The corrected binary is available for disposable evaluation from `dev`. [Packaged regressions](validation-index.md#dev5-packaged-regressions) · [Release readiness](../milestones/v1.10-release-readiness.md)
+
+### v1.10.0 release preparation
+
+The owner froze the feature scope at `7786188` and accepted ADR-0027. The v1.10.0 distribution may include the disposable profiles under their existing gates. The release compatibility claim is scoped to Windows with TouchDesigner 2025.32440 under a one-release waiver. The source is versioned at `1.10.0` on `dev`. The candidate and dev-to-main review are authorized. Promotion, tagging and publication await final owner approval. [Release decisions](../milestones/v1.10-release-readiness.md) · [Candidate checks](validation-index.md#v1100-release-candidate)
+
+The clean untagged candidate built at `178192a` passed all 19 packaged suites with **2,752 checks**, including real Claude Code and Codex. Independent reviews, candidate source CI and the local package verification passed. Draft PR #34 records the evidence and awaits final owner approval. The stable public download remains v1.9.0. [Exact candidate acceptance](validation-index.md#exact-candidate-packaged-acceptance) · [Release PR](https://github.com/jlopesmo/TDflowMCP/pull/34)
+
+Native GLSL evaluation was deferred to the next cycle. The v1.11 diagnostics, profiling, visual feedback and repair proposal awaits increment-specific approval. [v1.11 proposal](../milestones/v1.11-advanced-diagnostics.md)

@@ -32,6 +32,12 @@ Only Accepted ADRs bind implementation. Work that depends on a **Proposed** ADR 
 | [0020](0020-offline-script-drafts.md) | Offline Script source workspace and exact owner review | Conditionally Accepted, Issue #26 |
 | [0021](0021-compact-network-inspection.md) | Compact network inspection, scoped search and dependency candidates | Accepted (owner, 2026-11-28) for v1.8.0 local evaluation, Issue #29 |
 | [0022](0022-agent-efficiency.md) | Grouped reads and reviewed operation plans | Accepted by owner on 2026-11-28 for the frozen v1.9.0 scope and residual risks |
+| [0023](0023-versioned-stock-templates.md) | Versioned stock component templates | Conditionally Accepted by owner on 2026-11-28 for disposable development and evaluation |
+| [0024](0024-reviewed-network-organization.md) | Scoped layout previews and reviewed position changes | Conditionally Accepted by owner on 2026-11-29 for gated development and disposable evaluation |
+| [0025](0025-bounded-procedural-patterns.md) | Bounded procedural building patterns | Conditionally Accepted by owner on 2026-11-29 for gated development and disposable evaluation |
+| [0026](0026-reviewed-component-interfaces.md) | Reviewed stock component interfaces and passive interface inspection | Conditionally Accepted by owner on 2026-11-29 for gated development and disposable evaluation |
+| [0027](0027-source-only-glsl-drafts.md) | Source-only pixel shader drafts and exact recipe interface review | Accepted by owner on 2026-11-29 for the verified source-only workflow |
+| [0028](0028-disposable-native-glsl-evaluation.md) | Separate disposable native GLSL compilation and execution evaluation | Proposed, deferred to v1.11 on 2026-11-29 |
 
 The requirements behind ADRs 0010–0013 are owner-approved. The designs of 0010–0013 are Conditionally Accepted (0011 on 2026-11-22, for Phase 1C).
 

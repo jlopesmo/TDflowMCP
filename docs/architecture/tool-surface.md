@@ -128,6 +128,30 @@ Errors added in 2A: `MEMORY_UNAVAILABLE` (no, an uninitialised, or more than one
 - **Phase 3:** `tdflow_snapshot_create/restore`, `tdflow_search_api`/`tdflow_describe_api` (progressive disclosure), `tdflow_execute_python` (raw, disabled by default), `tdflow_get_call_output` (stdout/stderr of the agent's own script calls; no global redirect).
 - **Phase 4+ extensions (candidates):** `tdflow_x_trace_cook` (debugging). Implemented instead of the `tdflow_x_` names: `tdflow_capture_top`, `tdflow_describe_network` (hints), `tdflow_lease_scope`.
 
+## Disposable stock templates
+
+`tdflow_instantiate_template` takes `parent`, `name`, `recipe` and exact integer `version`. The supported recipes are `top_color_treatment` and `chop_signal_control`, both at version `1`. The initial call requests owner approval for the full ordered plan. The owner sees the new Base COMP and child paths, constant defaults, named controls, internal output and exact connector indexes. Repeat the identical request after approval. A verified success returns the instance path, native identity, output and controls together with the grouped audit sequence. Unknown recipe versions return `TEMPLATE_VERSION`.
+
+`tdflow_undo_template` takes the `group_audit_seq` from instantiation. Current permissions, live graph and exact native history must match. It restores the durable completed prefix in reverse order. Both tools require the independent disposable launch opt-in, and both are direct MCP calls. [Evaluation setup](../operations/install.md#stock-component-templates) · [ADR-0023](../decisions/0023-versioned-stock-templates.md)
+
+## Automatic network organization
+
+`tdflow_preview_layout` takes the component `path`, `direction` (`horizontal` or `vertical`), optional exact `nodes` and optional exact `anchors`. The preview covers readable direct children. When `nodes` is present, it covers the selected nodes and anchors. Each row gives exact before and after coordinates, size and anchor state. The result includes native wire indexes, layout measurements, `measurement_scope` and `preview_sha256`.
+
+`tdflow_apply_layout` takes the same fields plus `expected_sha256` from that preview. In the enrolled disposable project an owner reviews the exact position changes before the agent repeats the identical call. A verified response includes `group_audit_seq`. `tdflow_undo_layout` uses that sequence to restore original coordinates after checking current permissions and native state. [ADR-0024](../decisions/0024-reviewed-network-organization.md) · [Evaluation setup](../operations/install.md#automatic-network-organization)
+
+## Procedural patterns
+
+`tdflow_instantiate_template` accepts `top_split_recombine` and `sop_transform_chain` at pattern version `1` or `2` in the enrolled pattern evaluation network. Version 1 uses the fixed graph and horizontal placement. Version 2 adds optional `direction` and `parameters`. TOP parameters accept `branch_opacities` with two or three numbers from `0` through `1`. SOP parameters accept `stages` from `1` through `4` and per-stage `translate_x` from `0` through `1`.
+
+The owner review gives the expanded construct, including computed positions and exact ports. Repeat the identical call after approval. The verified group receipt names the output, controls and layout. Use `tdflow_undo_template` with its `group_audit_seq` for recovery. [ADR-0025](../decisions/0025-bounded-procedural-patterns.md) · [Evaluation setup](../operations/install.md#procedural-patterns)
+
+## Component interfaces
+
+Use `tdflow_get_operator` with `interface: true` on a readable COMP to list native input and output mappings, custom control pages, labels, descriptions, scalar defaults and slider ranges. When a readable child has a direct `parent().par.Name` expression, the control row names that target and parameter. This is a passive description of the inspected source. Dynamic labels and controls are not evaluated. [ADR-0026](../decisions/0026-reviewed-component-interfaces.md)
+
+The disposable `tdflow_instantiate_template` recipes `top_image_interface`, `chop_signal_interface` and `sop_geometry_interface` use version 1 and accept either layout direction. The construction review includes the constant public control definition and native port wiring. After verified application, `control_setup` gives the separate `tdflow_set_parameters` request with its own expression approval. `tdflow_edit_custom_parameters` can also set or clear a description on an existing control under the ordinary definition approval. [Evaluation setup](../operations/install.md#component-interfaces)
+
 ## Conventions
 
 - **Versioning:** additive, backward-compatible changes (new optional arguments, new output fields) do not change `tool_surface_version`. Removing or renaming a tool, argument or field, or changing a meaning, bumps it.
@@ -148,4 +172,10 @@ Errors added in 2A: `MEMORY_UNAVAILABLE` (no, an uninitialised, or more than one
 | `tdflow_script_draft_revise` | Original author, draft author and read, exact id, revision and SHA-256, and new source. Resets the review state. |
 | `tdflow_script_draft_submit` | Original author, draft submit and read, and an exact current revision with valid offline syntax. |
 
-The paired dashboard under **Script drafts** owns grants, exact offline decisions, explicit text copy and confirmed draft discard. The agent tool surface offers no approval, discard or Script graph operation. These tools use the dedicated offline resolver and are unavailable inside Code Mode. [Milestone](../milestones/v1.7-offline-script-drafts.md)
+The paired dashboard under **Drafts** owns grants, exact offline decisions, explicit text copy and confirmed draft discard. The agent tool surface offers no approval, discard or Script graph operation. These tools use the dedicated offline resolver and are unavailable inside Code Mode. [Milestone](../milestones/v1.7-offline-script-drafts.md)
+
+### Source-only GLSL drafts
+
+Use `tdflow_script_draft_guide` with `family: GLSL_TOP`. `tdflow_script_draft_create` accepts `recipe: {"name":"color_transform","version":1}` or `two_input_crossfade` at version 1. Omitting `source` uses the exact stock example. The recipe pins its 2D input order, RGBA output and float uniforms. Revision requests change only source and use the usual current revision and source SHA-256. `static_ok` and `diagnostics` report the bounded recipe checks. [ADR-0027](../decisions/0027-source-only-glsl-drafts.md)
+
+The paired dashboard displays the source, interface, both SHA-256 values, diagnostics and diff. Approving or copying a GLSL revision requires the current `id`, `revision`, `sha256` and `interface_sha256`. The version 2 checksum manifest contains the interface and exact offline review. The declared interface may be compared with a readable component using `tdflow_get_operator` with `interface: true`. [Evaluation setup](../operations/install.md#source-only-glsl)

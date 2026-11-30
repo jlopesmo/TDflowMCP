@@ -37,7 +37,8 @@ from tdflowmcp.policy import ACTIONS
 
 RESOLVERS = {"none", "project", "read_path", "read_children", "read_tree", "set_params", "create", "delete",
              "wire", "dat_text", "undo", "memory", "script", "copy", "promote", "discard", "save", "lease",
-             "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group", "build_topology", "undo_topology"}
+             "custom_params", "compare_tops", "draft", "read_group", "write_group", "undo_group", "build_topology",
+             "undo_topology", "instantiate_template", "undo_template", "apply_layout", "undo_layout"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512, "pattern": r"^/[A-Za-z0-9_/]*$",
         "description": "Absolute operator path, e.g. /project1/geo1"}
 NAME = {"type": "string", "minLength": 1, "maxLength": 64, "pattern": r"^[A-Za-z_][A-Za-z0-9_]*$"}
@@ -125,12 +126,13 @@ def core_registry() -> Registry:
     r = Registry()
     T = r.register
     draft_labels = {
-        "guide": ("Script draft guide", "Discover supported Script CHOP, SOP and TOP offline templates and limits."),
-        "list": ("List Script drafts", "List review metadata for drafts accessible with your separate draft read grant."),
-        "get": ("Read Script draft", "Read exact source, syntax diagnostics and the bounded previous-revision diff."),
-        "create": ("Create Script draft", "Store a new offline source proposal under a scope. The intended target is a label."),
-        "revise": ("Revise Script draft", "Replace your draft's source using its exact current revision and SHA-256."),
-        "submit": ("Submit Script draft", "Submit your exact current revision for owner review of offline text."),
+        "guide": ("Offline draft guide", "Browse Script templates and GLSL_TOP pixel shader recipes, interfaces and limits."),
+        "list": ("List offline drafts", "List review metadata for drafts accessible with your separate draft read grant."),
+        "get": ("Read offline draft", "Read exact source, static diagnostics, interface metadata and the bounded diff."),
+        "create": ("Create offline draft", "Store source under a scope. For GLSL_TOP choose a recipe name and version, "
+                   "and omit source to start from the stock example. The intended target is descriptive."),
+        "revise": ("Revise offline draft", "Replace source using its exact current revision and SHA-256."),
+        "submit": ("Submit offline draft", "Submit the exact current revision for owner review of offline source."),
     }
     for action, name in DRAFTS.TOOL_NAMES.items():
         title, description = draft_labels[action]
@@ -156,8 +158,9 @@ def core_registry() -> Registry:
                 "limit": {"type": "integer", "minimum": 1, "maximum": 200}}, ["path"]),
            ("read",), "read_children", "list_operators", read_only=True, idempotent=True))
     T(Tool("tdflow_get_operator", "Get operator", "Type, family, flags, inputs, outputs and errors of one operator. "
-           "Request connectors for scoped port indexes, peer connectors and a Base COMP's exposed Out operator.",
-           obj({"path": PATH, "connectors": {"type": "boolean"}}, ["path"]),
+           "Request connectors for scoped peer indexes. Request interface for a component's named ports, "
+           "custom control pages, descriptions and readable direct control links.",
+           obj({"path": PATH, "connectors": {"type": "boolean"}, "interface": {"type": "boolean"}}, ["path"]),
            ("read",), "read_path", "get_operator", read_only=True, idempotent=True))
     T(Tool("tdflow_list_operator_types", "Find operator types", "Search the local, TDflowMCP-supported operator "
            "catalog by family, exact or partial name, or purpose. Request guidance for selected parameter names, "
@@ -227,11 +230,37 @@ def core_registry() -> Registry:
            "Current inverse grants, operator identities, live topology and native history must match.",
            obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
                ["group_audit_seq"]), ("read", "update", "delete"), "undo_topology", "undo_topology"))
+    T(Tool("tdflow_instantiate_template", "Preview and instantiate a versioned stock component",
+           "In the independently enrolled empty disposable Base COMP, build top_color_treatment or "
+           "chop_signal_control at version 1, or top_split_recombine or sop_transform_chain in a pattern "
+           "evaluation project. Pattern version 1 uses fixed defaults. Version 2 accepts recipe parameters and "
+           "horizontal or vertical layout. Interface recipes top_image_interface, chop_signal_interface and "
+           "sop_geometry_interface use version 1 and a separate approval for the returned control setup call. "
+           "The owner reviews paths, controls, positions and exact wires. Repeat "
+           "the same arguments after approval. Save group_audit_seq for recovery.",
+           obj({"parent": PATH, "name": node_name,
+                "recipe": {"type": "string", "enum": ["top_color_treatment", "chop_signal_control",
+                                                        "top_split_recombine", "sop_transform_chain", "top_image_interface",
+                                                        "chop_signal_interface", "sop_geometry_interface"]},
+                "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+                "direction": {"type": "string", "enum": ["horizontal", "vertical"]},
+                "parameters": obj({"branch_opacities": {"type": "array", "minItems": 2, "maxItems": 3,
+                                                          "items": {"type": "number", "minimum": 0, "maximum": 1}},
+                                   "stages": {"type": "integer", "minimum": 1, "maximum": 4},
+                                   "translate_x": {"type": "number", "minimum": 0, "maximum": 1}}, [])},
+               ["parent", "name", "recipe", "version"]), ("read", "create", "update", "delete"),
+           "instantiate_template", "instantiate_template"))
+    T(Tool("tdflow_undo_template", "Undo a reviewed template instantiation",
+           "Restore the durable completed prefix in reverse order using the exact group audit sequence. "
+           "Current inverse grants, component state and native undo history must match.",
+           obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["group_audit_seq"]), ("read", "update", "delete"), "undo_template", "undo_template"))
     custom_name = {"type": "string", "maxLength": 32, "pattern": r"^[A-Z][a-z0-9]*$"}
     short_text = {"type": "string", "minLength": 1, "maxLength": 64}
     choice = obj({"name": {"type": "string", "maxLength": 32, "pattern": r"^[a-z][a-z0-9_]*$"},
                   "label": short_text}, ["name"])
     definition = obj({"name": custom_name, "label": short_text,
+                      "description": {"type": "string", "maxLength": 256},
                       "type": {"type": "string", "enum": ["float", "int", "toggle", "menu", "string", "pulse"]},
                       "default": {"type": ["boolean", "string", "number"], "maxLength": 512},
                       "range": {"type": "array", "minItems": 2, "maxItems": 2,
@@ -292,6 +321,24 @@ def core_registry() -> Registry:
            "Verified on Windows with TouchDesigner 2025.32440.",
            obj({"path": PATH}, ["path"]), ("read",), "read_children", "capture_network",
            read_only=True, idempotent=True))
+    from tdflowmcp.network_layout import MAX_NODES as MAX_LAYOUT_NODES
+    layout_paths = {"type": "array", "items": PATH, "minItems": 1, "maxItems": MAX_LAYOUT_NODES}
+    layout_fields = {"path": PATH, "direction": {"type": "string", "enum": ["horizontal", "vertical"]},
+                     "nodes": layout_paths, "anchors": layout_paths}
+    T(Tool("tdflow_preview_layout", "Preview network layout", "Propose positions for readable direct children of a "
+           "component. Pass exact nodes to organize a selection, and exact anchors to hold fixed. Omit nodes for "
+           "component-wide layout. Includes native wire indexes and before and after layout measurements.",
+           obj(layout_fields, ["path", "direction"]), ("read",), "read_children", "preview_layout",
+           read_only=True, idempotent=True))
+    T(Tool("tdflow_apply_layout", "Apply a reviewed network layout", "In the enrolled disposable Base COMP, supply "
+           "the exact preview arguments and its preview_sha256 as expected_sha256. The owner reviews the full "
+           "before and after coordinates. Repeat the same arguments after approval. Save group_audit_seq for undo.",
+           obj(dict(layout_fields, expected_sha256={"type": "string", "pattern": "^[0-9a-f]{64}$"}),
+               ["path", "direction", "expected_sha256"]), ("read", "update"), "apply_layout", "apply_layout"))
+    T(Tool("tdflow_undo_layout", "Undo a reviewed network layout", "Restore the original coordinates from the exact "
+           "group audit sequence while the current permissions, graph and native history still match.",
+           obj({"group_audit_seq": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}},
+               ["group_audit_seq"]), ("read", "update"), "undo_layout", "undo_layout"))
     # Phase 4: visual analysis. The adapter gates access to the frozen output.
     T(Tool("tdflow_capture_top", "Capture TOP", "Read an owner-locked TOP image (PNG or JPEG, up to 1920x1080, "
            "one per second). The TOP and enclosing components must have bypass off. "

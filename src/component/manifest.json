@@ -35,8 +35,20 @@
     "tdflowmcp.topology": {
       "path": "src/tdflowmcp/topology.py"
     },
+    "tdflowmcp.patterns": {
+      "path": "src/tdflowmcp/patterns.py"
+    },
+    "tdflowmcp.interfaces": {
+      "path": "src/tdflowmcp/interfaces.py"
+    },
+    "tdflowmcp.templates": {
+      "path": "src/tdflowmcp/templates.py"
+    },
     "tdflowmcp.engine": {
       "path": "src/tdflowmcp/engine.py"
+    },
+    "tdflowmcp.glsl_drafts": {
+      "path": "src/tdflowmcp/glsl_drafts.py"
     },
     "tdflowmcp.drafts": {
       "path": "src/tdflowmcp/drafts.py"
@@ -86,6 +98,12 @@
     },
     "tdflowmcp.network_diagram": {
       "path": "src/tdflowmcp/network_diagram.py"
+    },
+    "tdflowmcp.network_layout": {
+      "path": "src/tdflowmcp/network_layout.py"
+    },
+    "tdflowmcp.layout_mutation": {
+      "path": "src/tdflowmcp/layout_mutation.py"
     },
     "tdflowmcp.protocol": {
       "path": "src/tdflowmcp/protocol.py"
@@ -773,6 +791,9 @@
     "tdflow_approval_status",
     "tdflow_capabilities",
     "tdflow_capture_network",
+    "tdflow_preview_layout",
+    "tdflow_apply_layout",
+    "tdflow_undo_layout",
     "tdflow_script_draft_guide",
     "tdflow_script_draft_list",
     "tdflow_script_draft_get",
@@ -800,6 +821,8 @@
     "tdflow_undo_group",
     "tdflow_build_topology",
     "tdflow_undo_topology",
+    "tdflow_instantiate_template",
+    "tdflow_undo_template",
     "tdflow_handoff_create",
     "tdflow_handoff_resume",
     "tdflow_lease_scope",

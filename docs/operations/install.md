@@ -5,7 +5,7 @@ through MCP. It works within the permissions you grant and keeps a tamper-eviden
 computer (127.0.0.1). It never installs software, and it changes your agent's configuration only after you approve
 the exact change in TouchDesigner.
 
-**Version 1.9.0, provided for evaluation.** The verified runtime is **Windows** with TouchDesigner **2025.32440**.
+**Version 1.10.0, provided for evaluation.** The release verification scope is **Windows** with TouchDesigner **2025.32440**.
 Newer TouchDesigner builds and macOS are not verified. Try it first in a copy of a project, or in one you can afford
 to experiment with. The repository has no open-source license yet: you may download and evaluate the component, but
 that does not grant rights to redistribute, modify or commercially reuse it.
@@ -28,8 +28,8 @@ Choose the `TDflowMCP-vX.Y.Z.tox` asset when available. Compare its SHA-256 with
 `SHA256SUMS-versioned` for v1.0.0 and v1.0.1 aliases. `TDflowMCP.json` records the same hash for both filenames.
 The compatibility download `TDflowMCP.tox` is listed in `SHA256SUMS`.
 
-- PowerShell, using the versioned filename. `Get-FileHash .\TDflowMCP-v1.9.0.tox -Algorithm SHA256`
-- macOS / Linux, to check the file. `shasum -a 256 TDflowMCP-v1.9.0.tox`
+- PowerShell, using the versioned filename. `Get-FileHash .\TDflowMCP-v1.10.0.tox -Algorithm SHA256`
+- macOS / Linux, to check the file. `shasum -a 256 TDflowMCP-v1.10.0.tox`
 
 ## 2. Add the component
 1. Save your project first (TDflowMCP keeps its data next to the saved `.toe`).
@@ -95,6 +95,54 @@ For a disposable evaluation, choose one workflow below. Set its environment vari
 Start with a plain project using the stock system and component callbacks and a small user graph. When the agent submits the write plan, review its exact targets, values and steps in TouchDesigner, then have the agent repeat that request. Keep the original `group_audit_seq` for grouped undo. If a result is uncertain or delivery is withheld, inspect the owner audit log and the native state before asking the agent to repeat an edit. Close the disposable process and its launching terminal when finished.
 
 If you see `GROUP_ENVIRONMENT`, check the disposable fixture. Keep one user root at `/project1`. Outside the TDflowMCP component and the enrolled topology subtree, use only Base COMPs and Constant or Null TOPs. Keep the ambient graph within 64 operators, with stock callbacks and no custom controls. If the disposable `/project1` Container COMP has nondefault panel targets, clear its `resizecomp` and `repocomp` fields. Leave the installed system and TDflowMCP callbacks as shipped.
+
+### Creative Workflows in v1.10.0
+
+Start in a blank evaluation project. For regular onboarding, connect Claude Code or Codex, paste **Copy Agent Prompt** into a new chat, and verify the session with `tdflow_whoami`. Use **Capabilities** to inspect grants. With a scoped read grant, start with a layout preview or a passive component interface inspection.
+
+The write profiles below require a fresh disposable process, explicit launch enrollment, and the documented fixture checks. Review the exact request before approving it in TouchDesigner or the paired dashboard. Keep the returned `group_audit_seq` and avoid unrelated edits before recovery. When the result is uncertain, inspect the audit and the fixture state before retrying.
+
+#### Stock component templates
+
+Use a fresh disposable Windows project with TouchDesigner 2025.32440. Set `$env:TDFLOW_TEMPLATE_EVALUATION = '/project1/templates'` in the launching PowerShell window. Before enabling MCP, create an empty Base COMP at that path and add the `tdflowtemplate` tag. Keep the ambient graph and installed component within the existing disposable checks. Grant the evaluating agent scoped read, create, update and delete under `/project1/templates/**`.
+
+1. Ask the agent to call `tdflow_instantiate_template` with `parent` `/project1/templates`, a new `name`, and `recipe` `top_color_treatment` or `chop_signal_control` at `version` `1`.
+2. View the complete ordered plan in TouchDesigner or the paired dashboard. The preview shows each new operator, default controls and exact connector indexes. After approval, have the agent repeat the same request.
+3. Inspect the returned named controls and internal `output` node. Use `tdflow_undo_template` with the returned `group_audit_seq` before other edits when you want to recover the template. Only one instance at a time qualifies per enrolled parent. Use a fresh disposable run to evaluate a different parent.
+
+The TOP recipe exposes source color and treatment opacity through built-in parameters. The CHOP recipe exposes signal level and gain. Both start from an internal source. Their `output` node is inside the Base COMP. [Template milestone](../milestones/v1.10-creative-workflows.md)
+
+#### Automatic network organization
+
+On Windows with TouchDesigner 2025.32440, ask the agent to call `tdflow_preview_layout` for a component with `direction` set to `horizontal` or `vertical`. Supply exact direct child paths in `nodes` for a selection and in `anchors` to keep those positions fixed. The preview includes before and after coordinates and measurements for the scoped projection.
+
+For reviewed moves, start a fresh disposable project with a Base COMP at `/project1/layout` tagged `tdflowlayout`. Set `$env:TDFLOW_LAYOUT_EVALUATION = '/project1/layout'` in the process launch environment. Use a flat network of the stock TOP, CHOP, SOP, empty Table DAT and empty Base COMP types admitted by the disposable adapter. The agent needs read grants for the component and all its direct children, plus update grants on the moved nodes.
+
+1. Request a preview for `/project1/layout` and pass its `preview_sha256` as `expected_sha256` with the same fields to `tdflow_apply_layout`.
+2. Inspect the exact coordinates in the owner review. After approval, repeat the identical call.
+3. Save the returned `group_audit_seq`. Call `tdflow_undo_layout` with that sequence before making further edits when you want to restore the original layout. [Layout decision](../decisions/0024-reviewed-network-organization.md)
+
+#### Procedural patterns
+
+Create a fresh disposable Windows TouchDesigner 2025.32440 project with an empty Base COMP at `/project1/patterns` tagged `tdflowpattern`. Set `$env:TDFLOW_PATTERN_EVALUATION = '/project1/patterns'` in the process launch environment. Grant the evaluating agent scoped read, create, update and delete access to the enrolled network.
+
+1. Call `tdflow_instantiate_template` with the enrolled `parent`, a new instance `name`, and `recipe` `top_split_recombine` or `sop_transform_chain`. Version `1` uses fixed defaults. Version `2` accepts `parameters` and `direction` as described in the tool contract.
+2. Review the complete expanded graph, placement and constant values. After owner approval, repeat the identical call.
+3. Inspect the internal output and named controls. Save the `group_audit_seq` and call `tdflow_undo_template` with it when ready to restore the enrolled parent. [Pattern decision](../decisions/0025-bounded-procedural-patterns.md) · [Tool contract](../architecture/tool-surface.md#procedural-patterns)
+
+#### Component interfaces
+
+In a fresh disposable Windows TouchDesigner 2025.32440 project, create an empty Base COMP at `/project1/interfaces` tagged `tdflowinterface`. Set `$env:TDFLOW_INTERFACE_EVALUATION = '/project1/interfaces'` in the process launch environment. Give the evaluating operator scoped read, create, update and delete grants and the scoped execute grant required for custom definition authoring. The control link requires its own owner approval.
+
+1. Call `tdflow_instantiate_template` with version `1` and `top_image_interface`, `chop_signal_interface` or `sop_geometry_interface`. Review the exact definition, ports, internal wires and layout, then repeat the call after approval.
+2. Inspect the public interface with `tdflow_get_operator` and `interface: true`. If the owner approves the proposed control link, apply the exact `control_setup` request returned by the construction. The owner connects the component to its caller and consumer in TouchDesigner.
+3. Operate its public control using `tdflow_set_parameters` on the component. To recover construction, undo later control changes, remove caller connections and undo the approved link first. Pass the original `group_audit_seq` to `tdflow_undo_template`. [Interface decision](../decisions/0026-reviewed-component-interfaces.md)
+
+#### Source-only GLSL
+
+In the disposable evaluation project, grant the agent temporary read, author and submit access in **Drafts**. Request `tdflow_script_draft_guide` for `GLSL_TOP`, then create a draft based on `color_transform` or `two_input_crossfade` version `1`. The guide shows the input order, output, uniform controls and a reference pixel for each stock example.
+
+Review the exact source, changes from the previous revision, and both hashes in the paired dashboard. A revision clears its review. Copy the approved source and checksum manifest as text for offline handoff. End the temporary draft grant when the session is complete. Native compilation and execution require a separate decision. [GLSL draft decision](../decisions/0027-source-only-glsl-drafts.md)
 
 **If Codex does not connect.**
 - *Installed Agents* says `Codex (too old)`: the Codex VS Code extension is older than 26.1117. Update it, then pulse

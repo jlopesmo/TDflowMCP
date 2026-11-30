@@ -152,8 +152,13 @@ class ProtocolTests(unittest.TestCase):
 
 class RegistryTests(unittest.TestCase):
     def test_registered_tools_with_classification(self):
-        self.assertEqual(len(ALL), 45)
+        self.assertEqual(len(ALL), 50)
         reg = core_registry()
+        self.assertTrue(reg.get("tdflow_preview_layout").read_only)
+        self.assertEqual(reg.get("tdflow_apply_layout").resolver, "apply_layout")
+        self.assertEqual(reg.get("tdflow_undo_layout").resolver, "undo_layout")
+        self.assertEqual(reg.get("tdflow_instantiate_template").resolver, "instantiate_template")
+        self.assertEqual(reg.get("tdflow_undo_template").resolver, "undo_template")
         for t in reg.all():
             d = t.describe()
             self.assertEqual(d["inputSchema"]["type"], "object")

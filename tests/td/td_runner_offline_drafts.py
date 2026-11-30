@@ -32,11 +32,15 @@ def run(mode, comp, ext, T, frames, until, checkpoint, R):
     before = surface(fx, probe)
     if fresh:
         yield checkpoint("drafts_workflow", {}, seconds=480)
+        if os.environ.get("TDFLOW_DRAFT_FIXTURE_GLSL"):
+            yield checkpoint("drafts_glsl", {}, seconds=540)
     else:
         yield checkpoint("drafts_restarted", {}, seconds=120)
     T("drafts.native_scope_unchanged", surface(fx, probe) == before)
     T("drafts.no_script_or_text_dat", not any(n.OPType in ("scriptCHOP", "scriptSOP", "scriptTOP", "textDAT")
                                             for n in fx.children))
+    if os.environ.get("TDFLOW_DRAFT_FIXTURE_GLSL"):
+        T("glsl.no_native_shader", not any(n.OPType.startswith("glsl") for n in fx.children))
     marker = Path(os.environ["TDFLOW_RUN_DIR"]) / "candidate-side-effect.txt"
     T("drafts.no_candidate_marker", not marker.exists())
     T("drafts.audit_chain_verifies", (yield from gate.store_op(ext, until, "verify"))["ok"])

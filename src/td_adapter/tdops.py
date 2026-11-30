@@ -27,14 +27,16 @@ from collections import deque
 import td
 
 from tdflowmcp import approvals as APR
+from tdflowmcp import network_layout as NETWORK_LAYOUT
 from tdflowmcp import insights as INS
 from tdflowmcp import layout as LAYOUT
 from tdflowmcp import memory as MEM
 from tdflowmcp import network_diagram as DIAGRAM
 from tdflowmcp import opguides as GUIDES
 from tdflowmcp.engine import Adapter, Resolution, ToolFailure
+from tdflowmcp.interfaces import definition_state, port_effect
 from tdflowmcp.policy import ACTIVATION_PARAMS, APPROVABLE_CREATE_TYPES, EXECUTABLE_TYPES, PARAM_DENYLIST, SAFE_CREATE_TYPES, Target
-from tdflowmcp.policy import _name_denied
+from tdflowmcp.policy import INTERFACE_PORT_TYPES, _name_denied
 from tdflowmcp.store import _TOKENISH
 from tdflowmcp_td import custompars, topology
 
@@ -190,7 +192,8 @@ def _jsonable(v):
 
 
 class TDAdapter(Adapter):
-    def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None, topology_root="", topology_tools=None):
+    def __init__(self, comp, root_fn, store_fn, group_paths=(), group_manifest=None, topology_root="", topology_tools=None,
+                 template_root="", layout_root="", pattern_root="", interface_root=""):
         self.comp = comp
         self._custom_runtime = secrets.token_hex(16)
         self.root_fn = root_fn                   # current Projectroot (main thread)
@@ -202,10 +205,20 @@ class TDAdapter(Adapter):
         self._mem_cache = {}                     # (record name, text sha) -> parsed entry (review 9, F5b)
         self._group_targets = {path: int(o.id) for path in group_paths if (o := td.op(path)) is not None
                                and o.OPType == "constantTOP" and "tdflowgroup" in o.tags}
-        self._group_manifest = group_manifest if group_paths or topology_root else None
+        enrolled = group_paths or topology_root or template_root or layout_root or pattern_root or interface_root
+        self._group_manifest = group_manifest if enrolled else None
         self.topology_tools = topology_tools
         self.topology = topology.NativeTopology(self, topology_root)
+        self.templates = topology.NativeTemplate(self, template_root)
+        self.patterns = topology.NativePattern(self, pattern_root)
+        self.interfaces = topology.NativeInterface(self, interface_root)
+        self.layout = topology.NativeLayout(self, layout_root)
         self.refresh_protected()
+
+    def template_native(self, parent):
+        if parent == self.interfaces.root:
+            return self.interfaces
+        return self.patterns if parent == self.patterns.root else self.templates
 
     # ---- protection registry (§3.4: registration, tags for discovery only) --------------------
     def _fresh(self):
@@ -285,7 +298,7 @@ class TDAdapter(Adapter):
                     raise ToolFailure("DAT_SOURCE_UNAVAILABLE", "Read the authored Text DAT or Execute DAT source. "
                                       "Computed, wired and file-linked DATs can trigger external reads or code.")
             context = {"op": o}
-            if (tool.handler == "capture_network" or (tool.handler == "describe_network" and "compact" in args)
+            if (tool.handler in ("capture_network", "preview_layout") or (tool.handler == "describe_network" and "compact" in args)
                     or (tool.name == "tdflow_get_operator" and args.get("connectors"))):
                 context["read_identity"] = int(o.id)
             return Resolution([self._facts(o, "read")], context)
@@ -355,10 +368,7 @@ class TDAdapter(Adapter):
             n = 1 + (len(o.findChildren()) if o.isCOMP else 0)
             targets = [self._facts(o, "delete", change="delete", count=n)]
             context = {"op": o, "count": n}
-            if o.OPType == "outTOP":
-                parent = o.parent()
-                targets.append(self._facts(parent, "update", change="component_output"))
-                context["validation_failure"] = self._output_in_use(parent)
+            self._port_change(o, targets, context)
             return Resolution(targets, context)
         if k == "wire":
             src, dst = self._op(args["src"]), self._op(args["dst"])
@@ -369,10 +379,7 @@ class TDAdapter(Adapter):
                 raise ToolFailure("INVALID_ARGS", "src and dst must be the same operator family")
             ts = [self._facts(dst, "update", change="wire"), self._facts(src, "read")]
             context = {"src": src, "dst": dst, "si": si, "di": di, "output_parent": None}
-            if dst.OPType == "outTOP":
-                parent = dst.parent()
-                ts.append(self._facts(parent, "update", change="component_output"))
-                context.update(output_parent=parent.path, validation_failure=self._output_in_use(parent))
+            self._port_change(dst, ts, context)
             if dst.family == "DAT" or dst.OPType in EXECUTABLE_TYPES:
                 # Data wired into a DAT can be evaluated as Python downstream (review 6, H1): execute.
                 ts.append(self._facts(dst, "execute", change="wire"))
@@ -418,6 +425,29 @@ class TDAdapter(Adapter):
         if any(conn.connections for conn in parent.outputConnectors):
             return ToolFailure("COMP_OUTPUT_IN_USE", "The owner must disconnect the enclosing component's output before changing it.")
         return None
+
+    @staticmethod
+    def _input_in_use(parent):
+        if any(conn.connections for conn in parent.inputConnectors):
+            return ToolFailure("COMP_INPUT_IN_USE", "The owner must disconnect the enclosing component's input before changing it.")
+        return None
+
+    def _is_enrolled_port(self, op):
+        if op.OPType not in INTERFACE_PORT_TYPES or not self.interfaces.root:
+            return False
+        outer = op.parent().parent()
+        return outer is not None and outer.path == self.interfaces.root
+
+    def _port_change(self, op, targets, context):
+        if op.OPType != "outTOP" and not self._is_enrolled_port(op):
+            return
+        parent = op.parent()
+        effect = port_effect(op.OPType)
+        target = "input_parent" if effect == "component_input" else "output_parent"
+        targets.append(self._facts(parent, "update", change=effect))
+        context[target] = parent.path
+        context["validation_failure"] = (self._input_in_use(parent) if target == "input_parent"
+                                         else self._output_in_use(parent))
 
     def _resolve_custom_params(self, args):
         o = self._op(args["path"], "component")
@@ -505,6 +535,9 @@ class TDAdapter(Adapter):
             ts.append(self._facts(ref, "read", path=path))
             facts.append(["expression_reference", path, int(ref.id) if ref is not None else "missing"])
         context = {"op": o, "pars": pars, "validation_failure": validation, "references": sorted(references)}
+        if {"label", "connectorder"}.intersection(pars) and self._is_enrolled_port(o):
+            self._port_change(o, ts, context)
+            context["validation_failure"] = validation or context["validation_failure"]
         if any(t.action == "execute" for t in ts):
             facts += [["op_id", int(o.id)], ["parameter_state_sha256", _state_sha({n: _par_state(p) for n, p in pars.items()})]]
             if callback and not _has_dat_source(o):
@@ -533,7 +566,7 @@ class TDAdapter(Adapter):
                 "inputs": [(p.path, int(p.id)) for p in o.inputs if p is not None],
                 "bypass": bool(o.bypass)}
 
-    def _resolve_create(self, args):
+    def _resolve_create(self, args, *, managed_port=False):
         parent = self._op(args["parent"], "component")
         if not parent.isCOMP:
             raise ToolFailure("INVALID_ARGS", f"{parent.path} is not a component.")
@@ -543,12 +576,17 @@ class TDAdapter(Adapter):
         if parent.op(args["name"]) is not None:
             raise ToolFailure("INVALID_ARGS", f"{parent.path}/{args['name']} already exists")
         path = parent.path.rstrip("/") + "/" + args["name"]
-        t = [self._facts(None, "create", path=path, op_type=args["type"])]
+        kind = args["type"]
+        change = port_effect(kind) if managed_port else ""
+        t = [self._facts(None, "create", path=path, op_type=kind, change=change)]
         context = {"parent": parent, "cls": cls, "path": path, "approval_facts": [["parent_op_id", int(parent.id)]]}
-        if args["type"] == "outTOP":
-            if parent.OPType != "baseCOMP" or parent.outputConnectors:
-                context["validation_failure"] = ToolFailure("INVALID_ARGS", "A managed Out TOP can be the first output of a Base COMP.")
-            t.append(self._facts(parent, "update", change="component_output"))
+        if kind == "outTOP" or managed_port:
+            input_port = change == "component_input"
+            connectors = parent.inputConnectors if input_port else parent.outputConnectors
+            if (parent.OPType != "baseCOMP" or connectors or (managed_port and
+                    (kind not in INTERFACE_PORT_TYPES or parent.parent().path != self.interfaces.root))):
+                context["validation_failure"] = ToolFailure("INVALID_ARGS", "A managed port must be the first in its direction on an eligible Base COMP.")
+            t.append(self._facts(parent, "update", change=change or "component_output"))
         if args["type"] in EXECUTABLE_TYPES:
             t.append(self._facts(None, "execute", path=path, op_type=args["type"]))
         return Resolution(t, context)
@@ -685,7 +723,80 @@ class TDAdapter(Adapter):
                 "inputs": self._connector_rows(o.inputConnectors, readable),
                 "outputs": self._connector_rows(o.outputConnectors, readable, exposed=o.isCOMP),
             }
+        if args.get("interface"):
+            if not o.isCOMP:
+                raise ToolFailure("INVALID_ARGS", "Interface inspection requires a component.")
+            result["interface"] = self._component_interface(o, readable)
         return result
+
+    def _component_interface(self, comp, readable):
+        result = {"inputs": [], "outputs": [], "pages": [], "truncated": False}
+        for direction, ports, attr in (("inputs", comp.inputConnectors, "inOP"),
+                                        ("outputs", comp.outputConnectors, "outOP")):
+            result["truncated"] |= len(ports) > MAX_CONNECTOR_ROWS
+            hits = [(port, getattr(port, attr, None)) for port in ports[:MAX_CONNECTOR_ROWS]]
+            visible = {fact.path for fact in readable([self._facts(op, "read") for _, op in hits if op is not None])}
+            for port, op in hits:
+                if op is None or op.path not in visible:
+                    continue
+                row = {"index": int(port.index), "path": op.path, "family": op.family, "type": op.OPType}
+                label = getattr(op.par, "label", None)
+                if label is not None:
+                    mode = str(label.mode).split(".")[-1]
+                    if mode == "CONSTANT":
+                        row["name"] = self._interface_text(label.val, 96)
+                    elif mode == "EXPRESSION" and label.isDefault and label.expr == "me.name":
+                        row["name"] = op.name
+                result[direction].append(row)
+        controls = {}
+        for page in comp.customPages[:16]:
+            pars = page.pars
+            room = max(0, 32 - len(controls))
+            result["truncated"] |= len(pars) > room
+            if not room:
+                result["truncated"] = True
+                break
+            rows = []
+            for par in pars[:room]:
+                row = {"name": par.name, "label": self._interface_text(par.label, 96), "style": par.style,
+                       "mode": str(par.mode).split(".")[-1], "read_only": bool(par.readOnly), "links": []}
+                if par.help:
+                    row["description"] = self._interface_text(par.help, 256)
+                if row["mode"] == "CONSTANT" and par.style in ("Float", "Int", "Toggle"):
+                    row["value"] = _jsonable(par.val)
+                    if not par.defaultExpr and not par.defaultBindExpr:
+                        row["default"] = _jsonable(par.default)
+                    if par.style in ("Float", "Int"):
+                        row["slider_range"] = [par.normMin, par.normMax]
+                controls[par.name] = row
+                rows.append(row)
+            result["pages"].append({"name": self._interface_text(page.name, 64), "controls": rows})
+        result["truncated"] |= len(comp.customPages) > 16
+        children = comp.children
+        result["truncated"] |= len(children) > 32
+        children = children[:32]
+        visible = {fact.path for fact in readable([self._facts(child, "read") for child in children])}
+        for child in children:
+            if child.path not in visible or not controls:
+                continue
+            pars = child.pars()
+            result["truncated"] |= len(pars) > 128
+            for par in pars[:128]:
+                if str(par.mode).split(".")[-1] != "EXPRESSION":
+                    continue
+                expr = par.expr
+                prefix = "parent().par."
+                control = controls.get(expr[len(prefix):]) if expr.startswith(prefix) else None
+                if control is not None:
+                    if len(control["links"]) < 8:
+                        control["links"].append({"path": child.path, "parameter": par.name, "kind": "parent_parameter"})
+                    else:
+                        result["truncated"] = True
+        return result
+
+    @staticmethod
+    def _interface_text(value, limit):
+        return _TOKENISH.sub("<redacted>", str(value))[:limit]
 
     def _connector_rows(self, connectors, readable, *, exposed=False):
         """Read connector metadata without evaluating parameters or requesting any operator output."""
@@ -1134,6 +1245,86 @@ class TDAdapter(Adapter):
                         "label to its actual position. IDs match the structured node rows. An omitted wire does "
                         "not establish that a port is unconnected. Confirm state with structured tools."}
 
+    def _layout_snapshot(self, args, parent, readable):
+        if sys.platform != "win32" or str(td.app.build) != DIAGRAM.VERIFIED_BUILD:
+            raise ToolFailure("LAYOUT_UNVERIFIED", "Layout is verified on Windows with TouchDesigner 2025.32440.")
+        deadline = time.monotonic() + 0.075
+        limited = "This layout exceeds the inspection work limit. Select a smaller network."
+        anchors = set(args.get("anchors", ()))
+        paths = None
+        if "nodes" in args:
+            paths = set(args["nodes"]) | anchors
+            if len(paths) > NETWORK_LAYOUT.MAX_NODES:
+                raise ToolFailure("LAYOUT_LIMIT", limited)
+            children = [self._op(path) for path in sorted(paths)]
+            if any(child.parent() != parent for child in children):
+                raise ToolFailure("LAYOUT_SELECTION", "Select exact direct children of the component.")
+        else:
+            children = parent.children
+            if len(children) > MAX_DIAGRAM_CHILDREN:
+                raise ToolFailure("LAYOUT_LIMIT", limited)
+        allowed = sorted(t.path for t in readable([self._facts(None, "read", path=child.path) for child in children]))
+        if paths is not None and len(allowed) != len(paths):
+            raise ToolFailure("DENIED", "Every selected node must be readable.")
+        if not anchors.issubset(allowed):
+            raise ToolFailure("LAYOUT_SELECTION", "Select anchors among the readable direct children.")
+        if len(allowed) > NETWORK_LAYOUT.MAX_NODES or time.monotonic() > deadline:
+            raise ToolFailure("LAYOUT_LIMIT", limited)
+        visible = set(allowed)
+        by_path = {child.path: child for child in children if child.path in visible}
+        nodes = {}
+        for path in allowed:
+            op = by_path[path]
+            row = {"id": int(op.id), "type": op.OPType, "x": int(op.nodeX), "y": int(op.nodeY),
+                   "width": int(op.nodeWidth), "height": int(op.nodeHeight)}
+            if (max(abs(row["x"]), abs(row["y"])) > NETWORK_LAYOUT.MAX_COORDINATE
+                    or not 1 <= row["width"] <= NETWORK_LAYOUT.MAX_SIZE
+                    or not 1 <= row["height"] <= NETWORK_LAYOUT.MAX_SIZE):
+                raise ToolFailure("LAYOUT_LIMIT", limited)
+            nodes[path] = row
+        edges, partial = self._native_wires({path: path for path in allowed}, by_path, deadline, limited,
+                                           "LAYOUT_LIMIT", MAX_DIAGRAM_CONNECTOR_WORK)
+        if partial or len(edges) > NETWORK_LAYOUT.MAX_EDGES or time.monotonic() > deadline:
+            raise ToolFailure("LAYOUT_LIMIT", limited)
+        edges.sort(key=lambda row: (row["source"], row["target"], row["output_index"], row["input_index"]))
+        return {"path": parent.path, "parent_id": int(parent.id), "nodes": nodes, "edges": edges}
+
+    @staticmethod
+    def _layout_preview(args, snapshot):
+        direction = args["direction"]
+        scope = "selection" if "nodes" in args else "component"
+        anchors = set(args.get("anchors", ()))
+        edges = snapshot["edges"]
+        plan = NETWORK_LAYOUT.propose(snapshot["nodes"], [(edge["source"], edge["target"]) for edge in edges], direction, anchors)
+        if any(max(map(abs, row["after"])) > NETWORK_LAYOUT.MAX_COORDINATE for row in plan["nodes"]):
+            raise ToolFailure("LAYOUT_LIMIT", "The proposed coordinates exceed the layout limit.")
+        return dict(plan, path=snapshot["path"], direction=direction, measurement_scope=scope, edges=edges,
+                    preview_sha256=_state_sha([snapshot, direction, scope, sorted(anchors), plan["nodes"]]))
+
+    def _t_preview_layout(self, args, res, label, readable):
+        snapshot = self._layout_snapshot(args, res.context["op"], readable)
+        return self._layout_preview(args, snapshot)
+
+    def layout_view(self, args, readable):
+        parent = self._op(args["path"], "component")
+        if not parent.isCOMP:
+            raise ToolFailure("INVALID_ARGS", "A layout requires a component.")
+        return self._layout_preview(args, self._layout_snapshot(args, parent, readable))
+
+    def layout_scope(self, path, readable):
+        # Authorize membership before the native eligibility check touches any child data.
+        if path != self.layout.root or self.layout.parent_id is None:
+            raise ToolFailure("GROUP_INELIGIBLE", "Use the enrolled disposable layout component.")
+        self.refresh_protected(strict=True)
+        parent = self._op(path, "component")
+        if int(parent.id) != self.layout.parent_id or parent.OPType != "baseCOMP":
+            raise ToolFailure("GROUP_INELIGIBLE", "Use the enrolled disposable layout component.")
+        children = parent.children
+        targets = [self._facts(None, "read", path=node.path) for node in children]
+        if len(targets) > NETWORK_LAYOUT.MAX_NODES or len(readable(targets)) != len(targets):
+            raise ToolFailure("DENIED", "Reviewed layout changes need read access to the entire bounded component.")
+        return [path, *sorted(target.path for target in targets)]
+
     @staticmethod
     def _native_wires(allowed, by_path, deadline, limited, limit_code, work=None):
         edges = []
@@ -1190,6 +1381,9 @@ class TDAdapter(Adapter):
                "previous_modes": {n: state["mode"] for n, state in prev.items()},
                "_audit": {"kind": "set_params", "path": o.path, "stack": stack, "prev": prev, "op_id": int(o.id),
                           "reversible": "td_undo" if stack else "no"}}
+        for key in ("input_parent", "output_parent"):
+            if key in res.context:
+                out["_audit"][key] = res.context[key]
         if callback:
             out["_audit"]["callback_state_sha256"] = _state_sha(self._callback_state(o))
         if exprs:
@@ -1332,6 +1526,13 @@ class TDAdapter(Adapter):
 
         def do():
             n = parent.create(cls, args["name"])
+            definition = res.context.get("stock_definition")
+            if definition:
+                _, after, names = custompars.plan(n, definition)
+                page = definition["page"]
+                custompars.apply(n, page, after)
+                if dict(custompars.snapshot(n, page, names), page=page) != definition_state(definition):
+                    raise ToolFailure("EXECUTION_FAILED", "The new component did not accept its reviewed controls.")
             if staged:
                 # D20 staging: an approved executable DAT is created switched off. Its text and its activation are
                 # separate, approval-gated changes.
@@ -1356,8 +1557,9 @@ class TDAdapter(Adapter):
                           "reversible": "td_undo" if stack else "no"}}
         if staged:
             out["staged_inactive"] = True                                  # checked inside do(), rolled back if not
-        if args["type"] == "outTOP":
-            out["_audit"]["output_parent"] = parent.path
+        if args["type"] == "outTOP" or self._is_enrolled_port(n):
+            key = "input_parent" if port_effect(args["type"]) == "component_input" else "output_parent"
+            out["_audit"][key] = parent.path
         return out
 
     def _apply_custom(self, o, page, before, after, label):
@@ -1633,13 +1835,13 @@ class TDAdapter(Adapter):
     def _t_delete_operator(self, args, res, label, readable):
         o = res.context["op"]
         path, typ = o.path, o.OPType
-        output_parent = o.parent().path if typ == "outTOP" else None
         _, stack = self._mutate(label, o.destroy)
         if td.op(path) is not None:
             raise ToolFailure("EXECUTION_FAILED", "the operator still exists")
         return {"deleted": path, "count": res.context["count"],
                 "_audit": {"kind": "delete", "path": path, "type": typ, "stack": stack,
-                           "output_parent": output_parent, "reversible": "td_undo" if stack else "no"}}
+                           "output_parent": res.context.get("output_parent"), "input_parent": res.context.get("input_parent"),
+                           "reversible": "td_undo" if stack else "no"}}
 
     def _wired(self, src, dst, di):
         conns = dst.inputConnectors[di].connections
@@ -1654,7 +1856,8 @@ class TDAdapter(Adapter):
             raise ToolFailure("EXECUTION_FAILED", "the wire was not created")
         return {"src": src.path, "dst": dst.path, "src_index": si, "dst_index": di,
                 "_audit": {"kind": "connect", "src": src.path, "dst": dst.path, "di": di, "before": before,
-                           "stack": stack, "output_parent": c["output_parent"], "reversible": "td_undo" if stack else "no"}}
+                          "stack": stack, "output_parent": c["output_parent"], "input_parent": c.get("input_parent"),
+                          "reversible": "td_undo" if stack else "no"}}
 
     def _t_disconnect(self, args, res, label, readable):
         c = res.context
@@ -1664,7 +1867,8 @@ class TDAdapter(Adapter):
         _, stack = self._mutate(label, lambda: dst.inputConnectors[di].disconnect())
         return {"src": src.path, "dst": dst.path, "dst_index": di,
                 "_audit": {"kind": "disconnect", "src": src.path, "dst": dst.path, "di": di, "stack": stack,
-                           "output_parent": c["output_parent"], "reversible": "td_undo" if stack else "no"}}
+                           "output_parent": c["output_parent"], "input_parent": c.get("input_parent"),
+                           "reversible": "td_undo" if stack else "no"}}
 
     def _t_set_dat_text(self, args, res, label, readable):
         o, text = res.context["op"], args["text"]
@@ -1689,8 +1893,17 @@ class TDAdapter(Adapter):
     # ---- undo ----------------------------------------------------------------------------------
     def undo(self, record, snapshot=None):
         if record["detail"].get("topology_after") is not None:
-            return self.topology.undo(record["detail"])
+            detail = record["detail"]
+            state = detail["topology_after"]
+            if state.get("interface"):
+                return self.interfaces.undo(detail)
+            if state.get("pattern"):
+                return self.patterns.undo(detail)
+            adapter = self.templates if state.get("template") else self.topology
+            return adapter.undo(detail)
         d = record["detail"]
+        if d.get("layout_after") is not None:
+            return self.layout.undo(d)
         kind = d.get("kind")
         if kind == "dat_text":
             return self._undo_text(d, snapshot)
@@ -1710,12 +1923,11 @@ class TDAdapter(Adapter):
                         (not _has_dat_source(o) or callback_sha != _state_sha(self._callback_state(o))))
                     or (not record.get("approval_id") and any(p["mode"] != "CONSTANT" for p in d.get("prev", {}).values()))):
                 raise ToolFailure("UNDO_CONFLICT", "The parameter target or its callback changed since the edit.")
-        if d.get("output_parent"):
-            parent = self._op(d["output_parent"], "component")
-            if self.path_facts(parent.path) != ("", ""):
-                raise ToolFailure("UNDO_CONFLICT", "The output's component has become protected.")
-            if self._output_in_use(parent):
-                raise ToolFailure("UNDO_CONFLICT", "The output is in use outside its component.")
+        for key, in_use in (("input_parent", self._input_in_use), ("output_parent", self._output_in_use)):
+            if d.get(key):
+                parent = self._op(d[key], "component")
+                if self.path_facts(parent.path) != ("", "") or in_use(parent):
+                    raise ToolFailure("UNDO_CONFLICT", "The component port is protected or is in use outside its component.")
         td.ui.undo.undo()
         if kind == "promote":
             # TouchDesigner's undo does not revert tags or storage: mark the restored copy as an experiment again.

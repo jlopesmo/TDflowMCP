@@ -17,21 +17,21 @@ CHILD_TOOLS = {"create": "tdflow_create_operator", "configure": "tdflow_set_para
 FACTORY_FLAGS = {"allowCooking": True, "bypass": False, "lock": False, "display": False, "render": False, "viewer": False}
 
 
-def compile_plan(args):
+def compile_plan(args, *, input_counts=INPUT_COUNTS, config_defaults=CONFIG_DEFAULTS, max_operations=12):
     parent = args["parent"]
     kinds = {}
     creates, configurations, wires = [], [], []
     for index, node in enumerate(args["nodes"]):
         name, kind = node["name"], node["type"]
-        if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", name) or name in kinds or kind not in INPUT_COUNTS:
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", name) or name in kinds or kind not in input_counts:
             raise ToolFailure("GROUP_INELIGIBLE", "Use distinct node names and the listed stock topology types.")
         kinds[name] = (kind, index)
         path = parent + "/" + name
         creates.append({"kind": "create", "parent": parent, "path": path, "type": kind, "x": index * 220, "y": 0})
-        defaults = CONFIG_DEFAULTS.get(kind, {})
+        defaults = config_defaults.get(kind, {})
         values = node.get("values", {})
         if any(key not in defaults or not 0 <= value <= 1 or value == defaults[key] for key, value in values.items()):
-            raise ToolFailure("GROUP_INELIGIBLE", "Use changed, built-in constant color or opacity values from 0 to 1.")
+            raise ToolFailure("GROUP_INELIGIBLE", "Use changed values from 0 to 1 for eligible built-in constants.")
         if values:
             configurations.append({"kind": "configure", "parent": parent, "path": path,
                                    "before": {key: defaults[key] for key in sorted(values)},
@@ -45,18 +45,18 @@ def compile_plan(args):
         dst_type, dst_order = kinds.get(dst, ("", 0))
         family = next((family for family in ("TOP", "CHOP", "SOP") if dst_type.endswith(family)), None)
         if (not family or not src_type.endswith(family) or src_order >= dst_order or si != 0
-                or not 0 <= di < INPUT_COUNTS[dst_type] or (dst, di) in occupied):
+                or not 0 <= di < input_counts[dst_type] or (dst, di) in occupied):
             raise ToolFailure("GROUP_INELIGIBLE", "Wires need compatible planned nodes in upstream-first order and an exact empty input index.")
         occupied.add((dst, di))
         wires.append({"kind": "wire", "parent": parent, "src": parent + "/" + src, "dst": parent + "/" + dst,
                       "src_index": si, "dst_index": di})
     steps = creates + configurations + wires
-    if len(steps) > 12:
-        raise ToolFailure("GROUP_LIMIT", "A topology plan supports at most 12 operations.")
+    if len(steps) > max_operations:
+        raise ToolFailure("GROUP_LIMIT", f"A topology plan supports at most {max_operations} operations.")
     return steps
 
 
-def expected_after(before, observed, step):
+def expected_after(before, observed, step, defaults=CONFIG_DEFAULTS):
     nodes = dict(before["nodes"])
     wires = list(before["wires"])
     kind = step["kind"]
@@ -64,7 +64,7 @@ def expected_after(before, observed, step):
         path = step["path"]
         created = observed["nodes"][path]
         if (path in nodes or created["type"] != step["type"] or created["comment"] or created["flags"] != FACTORY_FLAGS
-                or created["values"] != CONFIG_DEFAULTS.get(step["type"], {})
+                or created["values"] != defaults.get(step["type"], {})
                 or created["position"] != [step["x"], step["y"]]
                 or any(node["id"] == created["id"] for node in nodes.values())):
             raise ValueError("Unexpected created operator")
@@ -82,6 +82,15 @@ def expected_after(before, observed, step):
 
 class TopologyGroup(_Group):
     write_tool = BUILD
+    verify_recovery = True
+    defaults = CONFIG_DEFAULTS
+    approval_reason = "disposable topology evaluation requires one review of the complete ordered plan"
+
+    def _native_for(self, parent):
+        return self.adapter.topology
+
+    def _snapshot(self, parent, paths=()):
+        return self._native_for(parent).snapshot(parent)
 
     def _child_tool(self, step):
         return CHILD_TOOLS.get(step.get("kind")) if isinstance(step, dict) else None
@@ -98,8 +107,7 @@ class TopologyGroup(_Group):
         kind = step["kind"]
         if kind == "create":
             path = step["path"]
-            effect = (Target("delete", path, change="delete") if inverse else
-                      Target("create", path, op_type=step["type"], exists=False))
+            effect = Target("delete", path, change="delete") if inverse else self._create_effect(step)
             return [Target("read", path), effect]
         if kind == "configure":
             path = step["path"]
@@ -107,13 +115,16 @@ class TopologyGroup(_Group):
                                                    for name in step["values"])]
         return [Target("read", step["src"]), Target("read", step["dst"]), Target("update", step["dst"], change="wire")]
 
+    def _create_effect(self, step):
+        return Target("create", step["path"], op_type=step["type"], exists=False)
+
     def _plan_topology(self, parent, steps):
         deadline = self.clock() + PLAN_MS / 1000
         forward = [Target("read", parent), *(target for step in steps for target in self._effects(step))]
         inverses = [target for step in steps for target in self._effects(step, inverse=True)]
         self._authorize(forward)
         self._authorize(inverses)
-        before = self.adapter.topology.snapshot(parent)
+        before = self._snapshot(parent)
         if before["nodes"] or before["wires"]:
             raise ToolFailure("GROUP_INELIGIBLE", "The enrolled evaluation network must be empty before construction.")
         stack = self.adapter.group_stack()
@@ -123,17 +134,18 @@ class TopologyGroup(_Group):
         self._current()
         return before, stack, forward + inverses
 
+    def _compile(self, args):
+        return compile_plan(args), {"scope": "empty disposable evaluation network"}
+
     def write(self, tool, args, meta):
         if not self.engine.policy.approvals:
             raise ToolFailure("APPROVAL_UNAVAILABLE", "Disposable topology groups require an owner approval.")
-        steps = compile_plan(args)
+        steps, preview = self._compile(args)
         parent = args["parent"]
         state, stack, targets = self.main(lambda: self._plan_topology(parent, steps))
-        preview = {"steps": steps, "parent": parent, "parent_id": state["parent_id"], "factory_flags": FACTORY_FLAGS,
-                   "parent_flags": state["parent_flags"], "parent_comment": state["parent_comment"],
-                   "scope": "empty disposable evaluation network"}
-        stop, sha = self._approve(tool, args, meta, targets, stack, preview,
-                                  "disposable topology evaluation requires one review of the complete ordered plan")
+        preview = dict(preview, steps=steps, parent=parent, parent_id=state["parent_id"], factory_flags=FACTORY_FLAGS,
+                       parent_flags=state["parent_flags"], parent_comment=state["parent_comment"])
+        stop, sha = self._approve(tool, args, meta, targets, stack, preview, self.approval_reason)
         if stop is not None:
             return stop
         started = self.clock()
@@ -152,10 +164,20 @@ class TopologyGroup(_Group):
             if error:
                 break
             done.append(seq)
-        return self._finish(intent, started, done, len(steps), error, unknown, verified=True)
+        verification = None
+        if error is None:
+            try:
+                verification = self._verification(preview, state)
+            except Exception:
+                error, unknown = "OUTCOME_UNKNOWN", True
+        return self._finish(intent, started, done, len(steps), error, unknown, verified=True, verification=verification)
+
+    def _verification(self, _preview, _state):
+        return None
 
     def _dispatch(self, intent, index, step, before, stack, deadline, full):
-        topology = self.adapter.topology
+        parent = before["parent"]
+        topology = self._native_for(parent)
         effects = self._effects(step)
         child = dict(self.base, tool=self._child_tool(step), targets=[[t.action, t.path] for t in effects],
                      args_hmac=self.store.args_hmac(step), args_redacted=step)
@@ -167,13 +189,13 @@ class TopologyGroup(_Group):
         def apply():
             nonlocal verified_state
             try:
-                self._authorize([Target("read", step["parent"]),
+                self._authorize([Target("read", parent),
                                  *(Target("read", path) for path in before["nodes"]), *self._effects(step)])
                 self._authorize(self._effects(step, inverse=True))
                 if full:
-                    live, history, _ = self._plan_topology(step["parent"], full)
+                    live, history, _ = self._plan_topology(parent, full)
                 else:
-                    live, history = topology.snapshot(step["parent"]), self.adapter.group_stack()
+                    live, history = self._snapshot(parent, before["nodes"]), self.adapter.group_stack()
                 if live != before or history != stack:
                     raise ToolFailure("PRECONDITION_CHANGED", "The verified topology or native history changed.")
                 tool, args, resolution = topology.resolve(step)
@@ -186,8 +208,11 @@ class TopologyGroup(_Group):
                 raise ToolFailure("PRECONDITION_CHANGED", "The topology preconditions could not be verified.") from exc
             try:
                 detail = self.adapter.execute(tool, args, resolution, label, None)["_audit"]
-                after = topology.snapshot(step["parent"])
-                if (after != expected_after(before, after, step) or detail.get("stack") != [label, *stack]
+                paths = set(before["nodes"])
+                if step["kind"] == "create":
+                    paths.add(step["path"])
+                after = self._snapshot(parent, paths)
+                if (after != self._expected_after(before, after, step) or detail.get("stack") != [label, *stack]
                         or self.adapter.group_stack() != [label, *stack]):
                     raise ValueError("Unverified topology or native history")
             except ToolFailure as exc:
@@ -204,6 +229,9 @@ class TopologyGroup(_Group):
         seq, next_stack, error, unknown = self._record_step(seq, label, child, link, stack, apply)
         return seq, next_stack, verified_state, error, unknown
 
+    def _expected_after(self, before, after, step):
+        return expected_after(before, after, step, self.defaults)
+
     def _check_recovery(self, records):
         deadline = self.clock() + PLAN_MS / 1000
         latest = records[0]["detail"]
@@ -215,7 +243,7 @@ class TopologyGroup(_Group):
         for later, earlier in zip(records, records[1:]):
             if later["detail"]["topology_before"] != earlier["detail"]["topology_after"]:
                 raise ToolFailure("UNDO_CONFLICT", "The recorded topology states are not consecutive.")
-        if not self.adapter.topology.matches(state, stack):
+        if not self._native_for(state["parent"]).matches(state, stack):
             raise ToolFailure("UNDO_CONFLICT", "The verified topology or native history changed.")
         self._check_deadline(deadline)
         self._current()
